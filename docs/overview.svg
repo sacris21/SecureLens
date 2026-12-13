@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="230" viewBox="0 0 960 230">
+<rect width="960" height="230" rx="18" fill="#12243a"/>
+<g font-family="system-ui,sans-serif" fill="#fff">
+<text x="38" y="52" font-size="26" font-weight="700">SecureLens</text>
+<text x="920" y="50" text-anchor="end" fill="#78edd2" font-size="15">SSH  /  SAMPLE REPORT</text>
+<path d="M38 78H922" stroke="#38516b"/>
+<g font-size="46" font-weight="bold"><text x="38" y="148" fill="#78edd2">3</text><text x="270" y="148">22</text><text x="500" y="148">4</text><text x="740" y="148">1</text></g>
+<g fill="#c3dfec" font-size="18"><text x="38" y="185">Flagged sources</text><text x="270" y="185">Failed logins</text><text x="500" y="185">Accepted logins</text><text x="740" y="185">Skipped line</text></g>
+</g></svg>
