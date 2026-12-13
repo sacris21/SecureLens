@@ -7,3 +7,11 @@ __pycache__/
 !dashboard.html
 !docs/demo.html
 *.json
+
+*.jsonl
+!windows.jsonl
+build/
+dist/
+*.spec
+*.pkg
+*.exe

@@ -1,0 +1,3 @@
+{"EventID":4625,"TimeCreated":"2026-03-01T10:00:00Z","Computer":"lab-win","TargetUserName":"learner","IpAddress":"192.0.2.40"}
+{"EventID":4625,"TimeCreated":"2026-03-01T10:01:00Z","Computer":"lab-win","TargetUserName":"learner","IpAddress":"::ffff:192.0.2.40"}
+{"EventID":4624,"TimeCreated":"2026-03-01T10:01:02Z","Computer":"lab-win","TargetUserName":"learner","IpAddress":"192.0.2.40"}

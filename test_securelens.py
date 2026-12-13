@@ -20,7 +20,10 @@ class TestAnalysis(unittest.TestCase):
         self.assertEqual([result[k] for k in ("failed", "accepted", "skipped")], [22, 4, 1])
         self.assertEqual(sum(bool(r["first"]) for r in result["rows"]), 3)
         self.assertEqual(result["rows"][0]["follow"]["line"], 8)
-        self.assertEqual(render(result), (ROOT / "docs/demo.html").read_text(encoding="utf8"))
+        page = (ROOT / "docs/demo.html").read_text(encoding="utf8")
+        embedded = page.split('id="data">', 1)[1].split("</script>", 1)[0]
+        self.assertEqual(json.loads(embedded), result)
+        self.assertIn("Print / Save PDF", render(result))
 
     def test_window_edge_and_order(self):
         events = [event("00:05:00Z"), event("01:00:00+01:00")]

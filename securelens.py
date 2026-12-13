@@ -1,4 +1,4 @@
-"""Generate an offline SSH review dashboard or a machine-readable summary."""
+"""Generate an offline authentication review dashboard or a machine-readable summary."""
 import argparse
 import ipaddress
 import json
@@ -31,6 +31,30 @@ def normalize(line, year, offset):
     return f"{year:04}-{month:02}-{int(match[2]):02}T{match[3]}{offset} {match[4]}"
 
 
+def parse_event(line, year=None, offset=None):
+    """Read an OpenSSH event or a normalized Windows Security JSON record."""
+    if line.lstrip().startswith("{"):
+        try:
+            item = json.loads(line)
+            if not isinstance(item, dict):
+                return None
+            event_id = str(item.get("EventID"))
+            if event_id not in ("4624", "4625"):
+                return None
+            data = [item.get(field) for field in
+                    ("TimeCreated", "Computer", "TargetUserName", "IpAddress")]
+            if not all(isinstance(v, str) and v.strip() for v in data):
+                return None
+            stamp, host, user, address = data
+            return stamp, host, "Accepted" if event_id == "4624" else "Failed", user, address
+        except (ValueError, RecursionError):
+            return None
+    if year is not None:
+        line = normalize(line, year, offset)
+    match = PATTERN.match(line)
+    return match.groups() if match else None
+
+
 def analyze(lines, threshold=5, window=300, *, year=None, offset=None):
     """Count one alert per host and source, using an inclusive sliding window."""
     if threshold < 1 or window < 1:
@@ -44,19 +68,20 @@ def analyze(lines, threshold=5, window=300, *, year=None, offset=None):
     groups = defaultdict(list)
     skipped = failed = accepted = 0
     for number, line in enumerate(lines, 1):
-        if year is not None:
-            line = normalize(line, year, offset)
-        match = PATTERN.match(line)
-        if not match:
+        event = parse_event(line, year, offset)
+        if not event:
             skipped += 1
             continue
-        stamp, host, status, user, address = match.groups()
+        stamp, host, status, user, address = event
         try:
             moment = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
             if moment.tzinfo is None:
                 raise ValueError
             moment = moment.astimezone(timezone.utc)
-            ip = str(ipaddress.ip_address(address))
+            if "%" in address:
+                raise ValueError
+            addr = ipaddress.ip_address(address)
+            ip = str(getattr(addr, "ipv4_mapped", None) or addr)
         except (ValueError, OverflowError):
             skipped += 1
             continue
@@ -133,7 +158,7 @@ def main():
             redact(result)
         if not result["rows"]:
             import sys
-            print("No supported SSH events. Check the format and time settings.", file=sys.stderr)
+            print("No supported authentication events. Check the format and time settings.", file=sys.stderr)
         if args.json and not args.o:
             print(json.dumps(result, indent=2))
             return

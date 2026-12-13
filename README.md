@@ -1,8 +1,26 @@
 # SecureLens
 
-Review SSH authentication logs offline. Find repeated failures, check whether a login succeeded soon afterwards, and jump back to the original line numbers. Python 3.11+ with no third-party packages.
+Review SSH and Windows authentication logs offline. Find repeated failures, check whether a login succeeded soon afterwards, and jump back to the original line numbers. The Python 3.11+ command line uses only the standard library.
 
 ![Synthetic sample with three flagged sources, 22 failures, four successes and one skipped line](docs/overview.svg)
+
+## Desktop · 0.2.0
+
+[Releases](https://github.com/sacris21/SecureLens/releases) · [Contributing](CONTRIBUTING.md) · [Tests](https://github.com/sacris21/SecureLens/actions/workflows/tests.yml)
+
+Run **python3 desktop.py** with Python 3.11+ and Tk, or **py -3 desktop.py** on Windows. The desktop app starts in dark mode with synthetic events. Click **Open log** to load a local file. Set Failures and Seconds, then click Apply. Redaction is on by default in the desktop app. The command line requires **--redact**.
+
+**HTML / PDF** saves the entire analysis to a new HTML file. The report opens in your browser. Select a chart bar to filter by IP, switch color schemes or choose **Print / Save PDF** and save as PDF in the system dialog. The printed report expands all matching rows. Summary totals cover all events. Use Reset filters to print every source.
+
+## Windows Security events
+
+Try **python3 securelens.py windows.jsonl --threshold 2 --redact --json**. The synthetic input contains two failed logons and an accepted logon from one source.
+
+To export a local Security log you have permission to read, use PowerShell in this folder with a new output file name.
+
+    ./export-windows.ps1 | Out-File -Encoding utf8 -NoClobber -FilePath local.jsonl
+
+The script reads up to 5,000 recent events. Keep the export private. Load local.jsonl with the desktop app or CLI. Direct EVTX input is unsupported. Each JSON line needs EventID (4624 or 4625), TimeCreated with zone, Computer, TargetUserName and IpAddress. Records without a usable IP are skipped. IPv4-mapped IPv6 addresses share a bucket with their IPv4 equivalent. Mixed logs are grouped by host and source across protocols.
 
 ## Try it in under a minute
 
