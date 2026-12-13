@@ -4,13 +4,15 @@ Review SSH and Windows authentication logs offline. Find repeated failures, chec
 
 ![Synthetic sample with three flagged sources, 22 failures, four successes and one skipped line](docs/overview.svg)
 
-## Desktop · 0.2.0
+## Desktop · 0.2.1
+
+**Report fix.** A chart selection now matches exactly one host and IP. Earlier reports could include similarly named sources in the printed results. Regenerate existing HTML reports with 0.2.1 to apply the fix. Selecting the same bar again clears the selection.
 
 [Releases](https://github.com/sacris21/SecureLens/releases) · [Contributing](CONTRIBUTING.md) · [Tests](https://github.com/sacris21/SecureLens/actions/workflows/tests.yml)
 
 Run **python3 desktop.py** with Python 3.11+ and Tk, or **py -3 desktop.py** on Windows. The desktop app starts in dark mode with synthetic events. Click **Open log** to load a local file. Set Failures and Seconds, then click Apply. Redaction is on by default in the desktop app. The command line requires **--redact**.
 
-**HTML / PDF** saves the entire analysis to a new HTML file. The report opens in your browser. Select a chart bar to filter by IP, switch color schemes or choose **Print / Save PDF** and save as PDF in the system dialog. The printed report expands all matching rows. Summary totals cover all events. Use Reset filters to print every source.
+**HTML / PDF** saves the entire analysis to a new HTML file. The report opens in your browser. Select a chart bar to isolate the exact host and IP. Typing in the search box clears that selection and uses partial text matching. Switch color schemes or choose **Print / Save PDF** and save as PDF in the system dialog. The printed report expands all matching rows. Summary totals cover all events. Use Reset filters to print every source.
 
 ## Windows Security events
 
@@ -82,7 +84,7 @@ Processing holds events in memory. Start with a small log extract. The HTML repo
 
 ## Development
 
-Run `python3 -m unittest -v` from the project directory. GitHub Actions is configured for Python 3.11 and 3.13 on Linux, Windows and macOS. For parser changes, include a synthetic input and the expected result. If the template changes, regenerate the example with `python3 securelens.py -o new-demo.html`, inspect it and replace docs/demo.html.
+Run `python3 -m unittest -v` and `node --test report.test.cjs` from the project directory. Node.js is only needed to test the HTML interface. GitHub Actions is configured for Python 3.11 and 3.13 on Linux, Windows and macOS. For parser changes, include a synthetic input and the expected result. If the template changes, regenerate the example with `python3 securelens.py -o new-demo.html`, inspect it and replace docs/demo.html.
 
 Please keep real logs and personal information out of issues and pull requests.
 

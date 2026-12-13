@@ -12,7 +12,7 @@ BG, PANEL, FG, MUTED, ACCENT = "#0b1626", "#162940", "#f0f7ff", "#b2c7dc", "#6ae
 class Desktop:
     def __init__(self, root):
         self.root = root
-        root.title("SecureLens  ·  0.2.0")
+        root.title("SecureLens  ·  0.2.1")
         root.geometry("1000x720")
         root.minsize(800, 620)
         root.configure(bg=BG)

@@ -41,6 +41,10 @@ body.dark *{color:black!important;background:white!important}
 #chart,.controls,input,select,#plotTitle,button,nav{display:none!important}
 details,article{break-inside:avoid}summary{padding:9px;font-size:12px}
 div.note{padding:6px 12px;font-size:11px}}
+#chart button[aria-pressed=true] span{background:#db7845}
+#selection{margin:0 0 12px;overflow-wrap:anywhere;font-weight:600}
+#selection:empty{display:none}
+@media print{#selection{display:block;color:black}#selection:empty{display:none}}
 </style>
 <nav><header><b><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke="#78edd2" stroke-width="2.5"><path d="M16 2L30 7V16Q30 27 16 34Q2 27 2 16V7Z"/><circle cx="14" cy="15" r="5"/><path d="M18 19L23 24"/></svg>SecureLens</b><small>● &nbsp; OFFLINE REPORT</small></header></nav>
 <main><div class="flex controls"><button id="theme">Dark / light</button><button id="pdf">Print / Save PDF</button></div><h1>Authentication review</h1><p id="subtitle"></p>
@@ -50,7 +54,7 @@ div.note{padding:6px 12px;font-size:11px}}
 <div class="flex"><h2 id="heading">Sources</h2>
 <input type="search" id="query" placeholder="Search IP or host" aria-label="Search IP or host">
 <select id="filter" aria-label="Filter by status"><option value="all">All sources</option><option value="alerts">Alerts only</option><option value="follow">Success after failures</option></select></div>
-<aside id="rows"></aside>
+<div id="selection" role="status"></div><aside id="rows"></aside>
 <footer>Open a row to inspect the evidence. Times are UTC. A successful login after failures can be legitimate. Verify the account and source before taking action.</footer></main>
 <script type="application/json" id="data">__REPORT__</script>
 <script>
@@ -63,11 +67,24 @@ byId('subtitle').textContent='Flag a source after '+report.threshold+' failures 
 for(const [name,n] of [['Flagged sources',report.rows.filter(r=>r.first).length],['Failed logins',report.failed],['Accepted logins',report.accepted],['Skipped lines',report.skipped]]){
  const card=add(byId('cards'),'article');add(card,'span',name);add(card,'strong',n);
 }
+// Source selection is exact. Free text remains a partial search.
+function matchingRows(rows, selected, q, mode){
+ return rows.filter(r=>{
+  const source=selected ? r.ip===selected.ip && r.host===selected.host :
+   (r.ip+' '+r.host).toLowerCase().includes(q);
+  return source && (mode==='all'||(mode==='alerts'?r.first:r.follow));
+ });
+}
+let selected=null;
 function display(){
  const list=byId('rows'), q=byId('query').value.toLowerCase().trim(), mode=byId('filter').value;
  list.replaceChildren();
- const matches=report.rows.filter(r=>(r.ip+' '+r.host).toLowerCase().includes(q) &&
- (mode==='all'||(mode==='alerts'?r.first:r.follow)));
+ const matches=matchingRows(report.rows,selected,q,mode);
+ byId('selection').textContent=selected ? 'Selected source · '+selected.ip+' on '+selected.host :
+  q ? 'Search · '+q : '';
+ for(const [index,bar] of [...byId('chart').querySelectorAll('button')].entries()){
+  bar.setAttribute('aria-pressed',String(topRows[index]===selected));
+ }
  byId('heading').textContent='Sources ('+matches.length+')';
  if(!matches.length)add(list,'div',report.rows.length?'No matching sources.':'No supported events. Check the timestamp and log format.').className='note';
  for(const r of matches){
@@ -84,7 +101,7 @@ function display(){
 }
 byId('theme').onclick=()=>document.body.classList.toggle('dark');
 if(matchMedia('(prefers-color-scheme: dark)').matches) document.body.classList.add('dark');
-byId('reset').onclick=()=>{byId('query').value='';byId('filter').value='all';display()};
+byId('reset').onclick=()=>{selected=null;byId('query').value='';byId('filter').value='all';display()};
 const topRows=[...report.rows].sort((a,b)=>b.peak-a.peak).slice(0,10);
 if(!topRows.length) add(byId('chart'),'p','No supported events');
 for(const [i,r] of topRows.entries()){
@@ -93,7 +110,7 @@ for(const [i,r] of topRows.entries()){
  bar.setAttribute('aria-label',bar.title);
  add(bar,'span').style.height=(65*r.peak/Math.max(1,topRows[0].peak))+'px';
  add(bar,'code','#'+(i+1));
- bar.onclick=()=>{byId('query').value=r.ip;byId('filter').value='all';display()};
+ bar.onclick=()=>{selected=selected===r?null:r;byId('query').value='';byId('filter').value='all';display()};
 }
 let collapsed=[];
 window.addEventListener('beforeprint',()=>{
@@ -102,5 +119,5 @@ window.addEventListener('beforeprint',()=>{
 });
 window.addEventListener('afterprint',()=>collapsed.forEach(row=>row.open=false));
 byId('pdf').onclick=()=>window.print();
-byId('query').oninput=display;byId('filter').onchange=display;display();
+byId('query').oninput=()=>{selected=null;display()};byId('filter').onchange=display;display();
 </script></html>
