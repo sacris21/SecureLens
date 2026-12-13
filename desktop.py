@@ -131,6 +131,7 @@ class Desktop:
         children = self.tree.get_children()
         if children:
             self.tree.selection_set(children[0])
+            self.inspect()
 
     def inspect(self, *_):
         selection = self.tree.selection()
