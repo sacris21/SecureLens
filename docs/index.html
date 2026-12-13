@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SecureLens · Offline authentication log review</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1120px;padding:0 6%;background:#0b1626;color:#edf6ff;font:17px/1.6 system-ui}
+nav,footer{display:flex;align-items:center;justify-content:space-between;padding:25px 0;border-bottom:1px solid #284158}
+b,a{color:#76ebd1}a{text-underline-offset:5px}main{margin:9vh 0 6vh}h1{font-size:clamp(42px,7vw,80px);letter-spacing:-.05em;line-height:1.04;margin:16px 0 24px}
+p{max-width:650px;color:#b9cddd}small{color:#76ebd1;font-weight:650;letter-spacing:2px}
+.primary{display:inline-block;background:#76ebd1;color:#0b1626;padding:12px 20px;border-radius:8px;font-weight:700;text-decoration:none;margin:12px 24px 12px 0}
+img{width:100%;margin-top:42px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:26px}
+h2{font-size:21px;margin-bottom:4px}footer{flex-wrap:wrap;font-size:14px;border-top:1px solid #284158;margin-top:30px}
+</style>
+<nav><strong>◈ &nbsp; SecureLens</strong><a href="https://github.com/sacris21/SecureLens">GitHub ↗</a></nav>
+<main><small>OFFLINE LOG ANALYSIS &nbsp; / &nbsp; 0.2.0</small>
+<h1>Which login followed<br>those failed attempts?</h1>
+<p>Trace repeated failures to the original log lines. SecureLens reviews OpenSSH logs and Windows Security exports on your computer.</p>
+<a class="primary" href="demo.html">Explore the sample report →</a>
+<a href="https://github.com/sacris21/SecureLens/releases">Get SecureLens</a>
+<img src="overview.svg" alt="Sample data with three flagged sources, 22 failed logins, four accepted logins and one skipped line"></main>
+<section>
+<div><b>01</b><h2>Load a local file</h2><p>Open a log on your desktop or run the Python CLI. The web demo uses synthetic data only.</p></div>
+<div><b>02</b><h2>Inspect the evidence</h2><p>Choose a time window. Compare sources and check which failures preceded a successful login.</p></div>
+<div><b>03</b><h2>Prepare a report</h2><p>Replace account names, hosts and IPs with labels. Review the remaining details before sharing a PDF.</p></div>
+</section>
+<footer>MIT license · sacris21 <a href="https://github.com/sacris21/SecureLens/blob/main/CONTRIBUTING.md">Contribute to SecureLens</a></footer>
+</html>

@@ -2,7 +2,7 @@
 <html lang="en"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SecureLens · SSH review</title>
+<title>SecureLens · Authentication review</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#17233b;font:15px system-ui}
 main,header{width:min(1080px,93%);margin:auto}nav{background:#12243a;color:white}
@@ -26,10 +26,27 @@ i{display:block;background:#e7edf4;height:5px;border-radius:3px;margin-top:5px;w
 u{display:block;background:#21887e;height:100%;border-radius:3px}details[open] summary b{transform:rotate(45deg)}
 div.note{padding:16px 22px;background:#eff5fa;line-height:1.7;overflow-wrap:anywhere}
 footer{margin-top:18px;font-size:13px} @media(max-width:700px){section{grid-template-columns:1fr 1fr}summary{grid-template-columns:1.6fr 1fr 14px;padding:12px}summary b{grid-area:1/3}header small{font-size:10px}article{padding:14px}}
+
+button{font:inherit;font-weight:600;cursor:pointer;background:#136c63;color:white;border:0;border-radius:8px;padding:10px 14px}
+#chart{display:flex;align-items:end;gap:6px;padding:20px;height:150px}
+#chart button{flex:1;padding:0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;background:transparent;color:inherit;font-size:12px}
+#chart span{background:#28aa9b;width:80%;min-height:3px;border-radius:4px 4px 0 0;margin:6px 0}
+#chart button:hover span,#chart button:focus span{background:#db7845}
+.dark{color-scheme:dark;background:#0a1422;color:#edf5ff}
+.dark article,.dark aside,.dark input,.dark select,.dark .note,.dark summary:hover{background:#172a40;color:#e3ecf7;border-color:#314a61}
+.dark strong,.dark p,.dark footer{color:#c8e3f6}
+.dark details+details{border-color:#314a61}
+@media print{body,body.dark{color-scheme:light;background:white;color:black}
+body.dark *{color:black!important;background:white!important}
+#chart,.controls,input,select,#plotTitle,button,nav{display:none!important}
+details,article{break-inside:avoid}summary{padding:9px;font-size:12px}
+div.note{padding:6px 12px;font-size:11px}}
 </style>
 <nav><header><b><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke="#78edd2" stroke-width="2.5"><path d="M16 2L30 7V16Q30 27 16 34Q2 27 2 16V7Z"/><circle cx="14" cy="15" r="5"/><path d="M18 19L23 24"/></svg>SecureLens</b><small>● &nbsp; OFFLINE REPORT</small></header></nav>
-<main><h1>SSH activity review</h1><p id="subtitle"></p>
+<main><div class="flex controls"><button id="theme">Dark / light</button><button id="pdf">Print / Save PDF</button></div><h1>Authentication review</h1><p id="subtitle"></p>
 <section id="cards"></section>
+<div class="flex" id="plotTitle"><h2>Peak failures by source · top 10</h2><button id="reset">Reset filters</button></div>
+<aside id="chart" aria-label="Select a bar to filter by IP"></aside>
 <div class="flex"><h2 id="heading">Sources</h2>
 <input type="search" id="query" placeholder="Search IP or host" aria-label="Search IP or host">
 <select id="filter" aria-label="Filter by status"><option value="all">All sources</option><option value="alerts">Alerts only</option><option value="follow">Success after failures</option></select></div>
@@ -65,5 +82,25 @@ function display(){
  if(r.follow)add(note,'div','Accepted login for '+r.follow.user+' at '+r.follow.time+' · Line '+r.follow.line+' · Preceding failures on lines '+r.follow.evidence.join(', '));
  }
 }
+byId('theme').onclick=()=>document.body.classList.toggle('dark');
+if(matchMedia('(prefers-color-scheme: dark)').matches) document.body.classList.add('dark');
+byId('reset').onclick=()=>{byId('query').value='';byId('filter').value='all';display()};
+const topRows=[...report.rows].sort((a,b)=>b.peak-a.peak).slice(0,10);
+if(!topRows.length) add(byId('chart'),'p','No supported events');
+for(const [i,r] of topRows.entries()){
+ const bar=add(byId('chart'),'button',r.peak);
+ bar.title=r.ip+' · '+r.host+' · '+r.peak+' failures';
+ bar.setAttribute('aria-label',bar.title);
+ add(bar,'span').style.height=(65*r.peak/Math.max(1,topRows[0].peak))+'px';
+ add(bar,'code','#'+(i+1));
+ bar.onclick=()=>{byId('query').value=r.ip;byId('filter').value='all';display()};
+}
+let collapsed=[];
+window.addEventListener('beforeprint',()=>{
+ collapsed=[...document.querySelectorAll('details:not([open])')];
+ collapsed.forEach(row=>row.open=true);
+});
+window.addEventListener('afterprint',()=>collapsed.forEach(row=>row.open=false));
+byId('pdf').onclick=()=>window.print();
 byId('query').oninput=display;byId('filter').onchange=display;display();
 </script></html>
