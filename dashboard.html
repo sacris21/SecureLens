@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SecureLens · SSH review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#17233b;font:15px system-ui}
+main,header{width:min(1080px,93%);margin:auto}nav{background:#12243a;color:white}
+header,.flex,article,summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:68px;font-size:21px;letter-spacing:-.6px}header b{display:flex;gap:11px;align-items:center}
+small{font:600 12px system-ui;letter-spacing:.5px;color:#7fe3cc}
+h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1.3px;margin:32px 0 5px}
+p,footer{color:#56667c;line-height:1.55;margin:5px 0 22px}
+section{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+article,aside{background:white;border:1px solid #dfe5ed;border-radius:15px;overflow:hidden}
+article{padding:20px;align-items:start;flex-direction:column;gap:7px;color:#516078}
+strong{font-size:32px;color:#192841}article:first-child{background:#16334c;color:#c3dfec}article:first-child strong{color:#78edd2}
+.flex{flex-wrap:wrap;margin:27px 0 14px}h2{font-size:21px;margin:0;margin-right:auto}
+input,select{background:white;border:1px solid #cdd7e3;border-radius:8px;padding:10px;font:inherit;color:inherit;max-width:100%}
+summary{cursor:pointer;display:grid;grid-template-columns:2fr 1.3fr 1fr 2fr 14px;padding:16px 21px;list-style:none}
+summary::-webkit-details-marker{display:none}summary:hover{background:#f8fbff}details+details{border-top:1px solid #edf0f5}
+code{font-weight:bold;font-size:14px;overflow-wrap:anywhere}span{overflow-wrap:anywhere}
+em{display:block;width:fit-content;font:600 12px system-ui;color:#216b60;background:#e2f6f1;border-radius:6px;padding:6px 9px}
+.warn{background:#fff1d7;color:#874908}.high{background:#ffe5e5;color:#aa303f}
+i{display:block;background:#e7edf4;height:5px;border-radius:3px;margin-top:5px;width:75%}
+u{display:block;background:#21887e;height:100%;border-radius:3px}details[open] summary b{transform:rotate(45deg)}
+div.note{padding:16px 22px;background:#eff5fa;line-height:1.7;overflow-wrap:anywhere}
+footer{margin-top:18px;font-size:13px} @media(max-width:700px){section{grid-template-columns:1fr 1fr}summary{grid-template-columns:1.6fr 1fr 14px;padding:12px}summary b{grid-area:1/3}header small{font-size:10px}article{padding:14px}}
+</style>
+<nav><header><b><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke="#78edd2" stroke-width="2.5"><path d="M16 2L30 7V16Q30 27 16 34Q2 27 2 16V7Z"/><circle cx="14" cy="15" r="5"/><path d="M18 19L23 24"/></svg>SecureLens</b><small>● &nbsp; OFFLINE REPORT</small></header></nav>
+<main><h1>SSH activity review</h1><p id="subtitle"></p>
+<section id="cards"></section>
+<div class="flex"><h2 id="heading">Sources</h2>
+<input type="search" id="query" placeholder="Search IP or host" aria-label="Search IP or host">
+<select id="filter" aria-label="Filter by status"><option value="all">All sources</option><option value="alerts">Alerts only</option><option value="follow">Success after failures</option></select></div>
+<aside id="rows"></aside>
+<footer>Open a row to inspect the evidence. Times are UTC. A successful login after failures can be legitimate. Verify the account and source before taking action.</footer></main>
+<script type="application/json" id="data">__REPORT__</script>
+<script>
+const byId=id=>document.getElementById(id);
+const report=JSON.parse(byId('data').textContent);
+function add(parent,tag,text=''){
+ const el=document.createElement(tag); el.textContent=text; parent.append(el); return el;
+}
+byId('subtitle').textContent='Flag a source after '+report.threshold+' failures within '+report.window+' seconds on the same host.';
+for(const [name,n] of [['Flagged sources',report.rows.filter(r=>r.first).length],['Failed logins',report.failed],['Accepted logins',report.accepted],['Skipped lines',report.skipped]]){
+ const card=add(byId('cards'),'article');add(card,'span',name);add(card,'strong',n);
+}
+function display(){
+ const list=byId('rows'), q=byId('query').value.toLowerCase().trim(), mode=byId('filter').value;
+ list.replaceChildren();
+ const matches=report.rows.filter(r=>(r.ip+' '+r.host).toLowerCase().includes(q) &&
+ (mode==='all'||(mode==='alerts'?r.first:r.follow)));
+ byId('heading').textContent='Sources ('+matches.length+')';
+ if(!matches.length)add(list,'div',report.rows.length?'No matching sources.':'No supported events. Check the timestamp and log format.').className='note';
+ for(const r of matches){
+ const row=add(list,'details'), summary=add(row,'summary');
+ add(summary,'code',r.ip);add(summary,'span',r.host);
+ const peak=add(summary,'span','Peak '+r.peak);
+ add(add(peak,'i'),'u').style.width=Math.min(100,r.peak/report.threshold*100)+'%';
+ add(summary,'em',r.follow?'Success after failures':r.first?'Repeated failures':'Below threshold').className=r.follow?'high':r.first?'warn':'';
+ add(summary,'b','+');
+ const note=add(row,'div',r.count+' events. Peak counts failed logins in one window.');note.className='note';
+ if(r.first)add(note,'div','First alert at '+r.first.time+' · Log lines '+r.first.evidence.join(', '));
+ if(r.follow)add(note,'div','Accepted login for '+r.follow.user+' at '+r.follow.time+' · Line '+r.follow.line+' · Preceding failures on lines '+r.follow.evidence.join(', '));
+ }
+}
+byId('query').oninput=display;byId('filter').onchange=display;display();
+</script></html>

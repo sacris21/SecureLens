@@ -1,0 +1,155 @@
+"""Generate an offline SSH review dashboard or a machine-readable summary."""
+import argparse
+import ipaddress
+import json
+import os
+import re
+import webbrowser
+from collections import defaultdict, deque
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+SAMPLE = ROOT / "examples" / "demo.log"
+PATTERN = re.compile(
+    r"^(\S+)\s+(\S+)\s+sshd(?:-session)?(?:\[\d+\])?: "
+    r"(Failed|Accepted) (?:password|publickey) for (?:invalid user )?"
+    r"(\S+) from ([0-9a-fA-F:.]+) port \d+\b"
+)
+
+
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+CLASSIC = re.compile(r"^([A-Z][a-z]{2}) +(\d{1,2}) (\d{2}:\d{2}:\d{2}) (.*)$")
+
+
+def normalize(line, year, offset):
+    """Supply the missing year and UTC offset only for traditional syslog."""
+    match = CLASSIC.match(line)
+    if not match or match[1] not in MONTHS:
+        return line
+    month = MONTHS.index(match[1]) + 1
+    return f"{year:04}-{month:02}-{int(match[2]):02}T{match[3]}{offset} {match[4]}"
+
+
+def analyze(lines, threshold=5, window=300, *, year=None, offset=None):
+    """Count one alert per host and source, using an inclusive sliding window."""
+    if threshold < 1 or window < 1:
+        raise ValueError("Threshold and window must be positive")
+    if (year is None) != (offset is None):
+        raise ValueError("Provide both --year and --offset for classic syslog")
+    if year is not None and not (
+        1 <= year <= 9999 and re.fullmatch(r"[+-](?:[01]\d|2[0-3]):[0-5]\d", offset)
+    ):
+        raise ValueError("Invalid year or UTC offset (example: --year 2026 --offset=+01:00)")
+    groups = defaultdict(list)
+    skipped = failed = accepted = 0
+    for number, line in enumerate(lines, 1):
+        if year is not None:
+            line = normalize(line, year, offset)
+        match = PATTERN.match(line)
+        if not match:
+            skipped += 1
+            continue
+        stamp, host, status, user, address = match.groups()
+        try:
+            moment = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if moment.tzinfo is None:
+                raise ValueError
+            moment = moment.astimezone(timezone.utc)
+            ip = str(ipaddress.ip_address(address))
+        except (ValueError, OverflowError):
+            skipped += 1
+            continue
+        success = status == "Accepted"
+        accepted += int(success)
+        failed += int(not success)
+        groups[host, ip].append((moment, number, success, user))
+
+    rows = []
+    for (host, ip), events in groups.items():
+        recent = deque()
+        peak = 0
+        first = follow = None
+        for moment, number, success, user in sorted(events):
+            while recent and (moment - recent[0][0]).total_seconds() > window:
+                recent.popleft()
+            if success:
+                if len(recent) >= threshold and not follow:
+                    follow = dict(line=number, user=user, time=moment.isoformat(),
+                                  evidence=[n for _, n in recent])
+                continue
+            recent.append((moment, number))
+            peak = max(peak, len(recent))
+            if len(recent) >= threshold and not first:
+                first = dict(line=number, time=moment.isoformat(),
+                             evidence=[n for _, n in recent])
+        rows.append(dict(host=host, ip=ip, peak=peak, first=first, follow=follow,
+                         count=len(events)))
+    rows.sort(key=lambda r: (bool(r["follow"]), r["peak"]), reverse=True)
+    return dict(failed=failed, accepted=accepted, skipped=skipped, rows=rows,
+                threshold=threshold, window=window)
+
+
+def redact(result):
+    """Replace source identifiers consistently within one report."""
+    labels = defaultdict(dict)
+
+    def label(kind, value):
+        lookup = labels[kind]
+        return lookup.setdefault(value, f"{kind}-{len(lookup) + 1}")
+
+    for row in result["rows"]:
+        row["ip"] = label("source", row["ip"])
+        row["host"] = label("host", row["host"])
+        if row["follow"]:
+            row["follow"]["user"] = label("account", row["follow"]["user"])
+    return result
+
+
+def render(result):
+    data = json.dumps(result, ensure_ascii=True).replace("<", r"\u003c")
+    return (ROOT / "dashboard.html").read_text(encoding="utf8").replace("__REPORT__", data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("log", nargs="?", type=Path, default=SAMPLE)
+    parser.add_argument("--threshold", type=int, default=5)
+    parser.add_argument("--window", type=int, default=300, help="seconds")
+    parser.add_argument("--year", type=int, help="year for classic syslog")
+    parser.add_argument("--offset", help="fixed UTC offset, e.g. --offset=-05:00")
+    parser.add_argument("--redact", action="store_true", help="replace IPs, hosts and logins")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--open", action="store_true", help="open HTML in browser")
+    parser.add_argument("-o", type=Path, help="new output file")
+    args = parser.parse_args()
+    if min(args.threshold, args.window) < 1 or (args.json and args.open):
+        parser.error("Use positive limits and only open HTML")
+    try:
+        with args.log.open(encoding="utf-8-sig", errors="replace") as stream:
+            result = analyze(stream, args.threshold, args.window,
+                             year=args.year, offset=args.offset)
+        if args.redact:
+            redact(result)
+        if not result["rows"]:
+            import sys
+            print("No supported SSH events. Check the format and time settings.", file=sys.stderr)
+        if args.json and not args.o:
+            print(json.dumps(result, indent=2))
+            return
+        output = args.o or Path("report.html")
+        content = json.dumps(result, indent=2) if args.json else render(result)
+        with open(output, "x", encoding="utf8",
+                  opener=lambda path, flags: os.open(path, flags, 0o600)) as file:
+            file.write(content)
+        print(output.resolve())
+        if args.open:
+            webbrowser.open(output.resolve().as_uri())
+    except FileExistsError:
+        parser.error("Output already exists. Choose a new path with -o.")
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()

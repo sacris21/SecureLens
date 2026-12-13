@@ -1,0 +1,9 @@
+__pycache__/
+.DS_Store
+.venv/
+*.log
+!examples/demo.log
+*.html
+!dashboard.html
+!docs/demo.html
+*.json
