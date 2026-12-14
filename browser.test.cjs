@@ -88,3 +88,20 @@ test('timeline avoids duplicate triggers and bounds long lists',()=>{
  assert.equal(trail.at(-1).line,15);
  assert.equal(context.timeline({first:null,follow:null},times).length,0);
 });
+test('window comparison preserves exports and returns only totals',()=>{
+ const current=run(sample);
+ const before=JSON.stringify(current);
+ const summary=context.compareWindows(sample,current,24);
+ assert.deepEqual(JSON.parse(JSON.stringify(summary)),[
+  {seconds:300,flagged:3,followed:1,peak:7},
+  {seconds:24,flagged:3,followed:0,peak:5}
+ ]);
+ assert.equal(JSON.stringify(current),before);
+ assert.throws(()=>context.compareWindows(sample,current,300),/same/);
+ for(const seconds of [0,0.5,86401,NaN])assert.throws(()=>context.compareWindows(sample,current,seconds),/limits/);
+});
+test('comparison respects inclusive Windows boundaries',()=>{
+ const r=run(win,2,300,true);
+ assert.equal(context.compareWindows(win,r,62)[1].followed,1);
+ assert.equal(context.compareWindows(win,r,61)[1].followed,0);
+});

@@ -8,6 +8,14 @@ Review SSH and Windows authentication logs offline. Find repeated failures, chec
 
 ![Synthetic sample with three flagged sources, 22 failures, four successes and one skipped line](docs/overview.svg)
 
+## Compare two windows
+
+[Try 300 vs 24 seconds](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&compare=24&lang=en) · [Comparar en español](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&compare=24&lang=es)
+
+Both intervals flag three sources. Only the longer one counts a subsequent login after five recent failures. At second 42 the last 24 seconds contain four failures. The login still exists in the original file.
+
+Choose **Compare** on any supported file to try a second interval from 1 to 86,400 whole seconds. The table covers all sources at the current failure threshold. The original report, search, filters and exports keep their original window. The comparison stays on screen and is excluded from print.
+
 ## Replay a case
 
 [SSH · 42 seconds](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&lang=en) · [Windows · 3 events](https://sacris21.github.io/SecureLens/analyze.html?sample=windows&lang=en) · [Caso SSH en español](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&lang=es)
