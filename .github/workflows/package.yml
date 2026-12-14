@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m unittest -v
-      - run: node --test report.test.cjs
+      - run: node --test report.test.cjs browser.test.cjs
       - run: python smoke_desktop.py
       - run: python -m pip install "pyinstaller>=6.16,<7"
       - run: python -m PyInstaller --windowed --name SecureLens --add-data "dashboard.html:." --add-data "examples/demo.log:examples" desktop.py
@@ -26,7 +26,8 @@ jobs:
         run: |
           test "$(uname -m)" = arm64
           codesign --verify --deep dist/SecureLens.app
-          pkgbuild --component dist/SecureLens.app --install-location /Applications SecureLens-macOS-arm64.pkg
+          version=$(sed -n 's/^AppVersion=//p' installer.iss)
+          pkgbuild --version "$version" --component dist/SecureLens.app --install-location /Applications SecureLens-macOS-arm64.pkg
           pkgutil --payload-files SecureLens-macOS-arm64.pkg | grep 'MacOS/SecureLens'
       - if: runner.os == 'Windows'
         run: |
@@ -47,6 +48,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           merge-multiple: true
@@ -54,5 +58,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum SecureLens-* > SHA256SUMS.txt
-          gh release create v0.2.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "SecureLens 0.2.1" --notes "Unsigned desktop installers. Review before publishing." SecureLens-* SHA256SUMS.txt
+          version=$(sed -n 's/^AppVersion=//p' installer.iss)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test -s SecureLens-macOS-arm64.pkg
+          test -s SecureLens-Windows-x64.exe
+          sha256sum SecureLens-*.pkg SecureLens-*.exe > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "SecureLens $version" --notes "Review skipped lines with Coverage and see exact username matches on shared IPs. Diagnostics stay local and exports are unchanged. Instaladores sin firma de editor / Unsigned installers. Verify downloads against SHA256SUMS.txt." SecureLens-* SHA256SUMS.txt
