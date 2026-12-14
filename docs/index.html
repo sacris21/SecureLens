@@ -46,6 +46,7 @@ aside p{font-size:14px;margin:8px 0 16px}#choices button{width:100%;margin:4px 0
 <button><code>192.0.2.12</code><span data-es="6 fallos">6 failures</span><i data-es="Sin acceso">No login</i></button>
 </div>
 <p role="status" id="feedback" data-es="Pulsa una fila para comprobar tu respuesta. Los tres casos pertenecen al informe de ejemplo.">Select a row to check your answer. All three cases come from the sample report.</p>
+<p id="replay" hidden><a id="trace" href="analyze.html?sample=ssh" data-es="Ver la secuencia línea a línea →">Replay the events line by line →</a></p>
 <div class="row"><button id="share" data-es="Copiar reto">Copy challenge link</button><a href="https://github.com/sacris21/SecureLens/blob/main/examples/demo.log" data-es="Ver registros ↗">View log ↗</a></div>
 <div role="status" id="copy"></div>
 </aside></main>
@@ -68,6 +69,8 @@ const options=[...document.querySelectorAll('#choices button')];
 const labels=[...document.querySelectorAll('[data-es]')].map(el=>[el,el.textContent]);
 function draw(){
  document.documentElement.lang=es?'es':'en';
+ id('replay').hidden=selected!==1;
+ id('trace').href='analyze.html?sample=ssh&lang='+(es?'es':'en');
  id('local').href='analyze.html?lang='+(es?'es':'en');
  document.title=es?'SecureLens · Reto de registros SSH en un minuto':'SecureLens · The one-minute SSH log challenge';
  labels.forEach(([el,en])=>el.textContent=es?el.dataset.es:en);

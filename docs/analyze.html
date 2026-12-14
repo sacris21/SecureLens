@@ -44,6 +44,12 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 #offline{font-size:14px;text-decoration:underline;text-underline-offset:4px}
 #guide{border-left:3px solid #78e5d1;padding-left:14px}
 @media print{#insights,#offline,#help,#guide{display:none}#toolbar{display:block}}
+.trail{margin:12px 16px 18px;padding:0 0 0 16px;border-left:2px solid #476982;list-style:none}
+.trail li{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:5px 0;font:13px/1.6 ui-monospace,monospace}
+.trail li::before{content:"";width:10px;height:10px;border-radius:50%;background:#ffcf8c;margin-left:-22px}
+.trail li.ok::before{background:#75ebd2}.trail li.ok{color:#75ebd2}
+.trail time{overflow-wrap:anywhere}.trail b{margin-left:auto}
+@media print{.trail li{font-size:10px}}
 </style>
 <header><a href="./"><b>◈ SecureLens</b></a><small data-en="LOCAL ANALYSIS">ANÁLISIS LOCAL</small><button id="lang">English</button></header>
 <main>
@@ -121,7 +127,19 @@ function parseLine(line){
  if(!Number.isSafeInteger(time))return;
  return {time,host,ip:address(ip),success,user};
 }
-function analyze(text,threshold,seconds,hide){
+function utcStamp(time){
+ return new Date(Math.floor(time/1000)).toISOString().slice(0,-1)+String((time%1000+1000)%1000).padStart(3,'0')+'Z';
+}
+function timeline(row,times){
+ const event=row.follow||row.first;
+ if(!event)return [];
+ const refs=event.evidence;
+ const visible=refs.length>10?[...refs.slice(0,5),null,...refs.slice(-5)]:refs.slice();
+ if(row.follow)visible.push(event.line);
+ return visible.map(line=>line===null?{omitted:refs.length-10}:
+  {line,time:utcStamp(times.get(line)),success:line===row.follow?.line});
+}
+function analyze(text,threshold,seconds,hide,times){
  if(!Number.isInteger(threshold)||threshold<1||threshold>1000||
     !Number.isInteger(seconds)||seconds<1||seconds>86400)throw Error('limits');
  const lines=text.split(/\r\n?|\n/,50002);
@@ -141,6 +159,7 @@ function analyze(text,threshold,seconds,hide){
   try{if(line.length<=16384)e=parseLine(line)}catch{}
   if(!e){skipped++;continue}
   e.line=index+1;
+  times?.set(e.line,e.time);
   e.success?accepted++:failed++;
   const key=JSON.stringify([e.host,e.ip]);
   if(!groups.has(key))groups.set(key,[]);
@@ -159,7 +178,7 @@ function analyze(text,threshold,seconds,hide){
    row.peak=Math.max(row.peak,count);
    const key=e.success?'follow':'first';
    if(count>=threshold&&!row[key]){
-    const time=new Date(Math.floor(e.time/1000)).toISOString().slice(0,-1)+String((e.time%1000+1000)%1000).padStart(3,'0')+'Z';
+    const time=utcStamp(e.time);
     row[key]={time,line:e.line,evidence:failures.slice(start).map(f=>f.line)};
     if(e.success)row[key].user=label('account',e.user);
    }
@@ -193,6 +212,7 @@ let data=null,raw=null,sample=false,page=0,total=0,sequence=0,error='';
 function add(parent,tag,text=''){
  const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;
 }
+const times=new Map();
 let selected=null,filtered=[];
 $('offline').hidden=location.protocol==='file:';
 function reset(){
@@ -200,7 +220,7 @@ function reset(){
  page=0;$('search').value='';$('filter').value='all';
 }
 function clear(){
- sequence++;raw=data=null;error='';sample=false;reset();
+ sequence++;times.clear();raw=data=null;error='';sample=false;reset();
  $('file').value='';$('private').checked=true;
  $('threshold').value=5;$('window').value=300;
  render();
@@ -259,6 +279,19 @@ function render(){
   add(line,'code',r.ip);add(line,'span',r.host);add(line,'span',t('Pico ','Peak ')+r.peak);
   add(line,'em',r.follow?t('Acceso tras fallos','Login after failures'):r.first?t('Fallos repetidos','Repeated failures'):t('Bajo el umbral','Below threshold')).className=r.follow?'high':r.first?'warn':'';
   add(box,'p',r.count+t(' eventos. Pico = máximo de fallos en el intervalo.',' events. Peak = most failures within the window.'));
+  if(r.first){
+   add(box,'p',r.follow?t('Secuencia hasta el acceso · UTC','Events leading to login · UTC'):t('Secuencia hasta la primera alerta · UTC','Events leading to first alert · UTC'));
+   const list=add(box,'ol');list.className='trail';
+   for(const step of timeline(r,times)){
+    const item=add(list,'li');
+    if(step.omitted){item.textContent='… '+step.omitted+t(' fallos intermedios',' intervening failures');continue}
+    if(step.success)item.className='ok';
+    const clock=add(item,'time',step.time.replace('T',' ').replace('.000000Z','Z'));
+    clock.dateTime=step.time;
+    add(item,'span',step.success?t('Acceso','Login'):t('Fallo','Failure'));
+    add(item,'b',t('Línea ','Line ')+step.line);
+   }
+  }
   for(const [key,title] of [['first',t('Primera alerta','First alert')],['follow',t('Acceso','Login')]]){
    const ev=r[key];
    if(ev)add(box,'p',title+(ev.user?' · '+ev.user:'')+' · '+ev.time+t(' · Línea ',' · Line ')+ev.line+
@@ -268,15 +301,15 @@ function render(){
 }
 function calculate(){
  if(raw===null)return;
- reset();data=null;error='';
- try{data=analyze(raw,$('threshold').valueAsNumber,$('window').valueAsNumber,$('private').checked)}
+ times.clear();reset();data=null;error='';
+ try{data=analyze(raw,$('threshold').valueAsNumber,$('window').valueAsNumber,$('private').checked,times)}
  catch(e){error=e.message==='size'?'size':'limits'}
  render();
 }
 async function load(file){
  if(!file)return;
  const token=++sequence;
- raw=data=null;sample=false;error='';reset();$('private').checked=true;render();
+ times.clear();raw=data=null;sample=false;error='';reset();$('private').checked=true;render();
  if(file.size>5242880){error='size';render();return}
  try{
   const bytes=await file.arrayBuffer();
@@ -324,4 +357,10 @@ window.onbeforeprint=()=>{closed=[...$('rows').querySelectorAll('details:not([op
 window.onafterprint=()=>closed.forEach(e=>e.open=false);
 $('pdf').onclick=()=>window.print();
 language();
+const demo=new URLSearchParams(location.search).get('sample');
+if(demo==='ssh'||demo==='windows'){
+ $(demo==='ssh'?'sample':'win').click();
+ const first=$('rows').querySelector('details');
+ if(first){first.open=true;first.scrollIntoView({block:'center'})}
+}
 </script></html>
