@@ -1,5 +1,7 @@
 # SecureLens
 
+[Try the one-minute challenge](https://sacris21.github.io/SecureLens/?lang=en#challenge) · [Reto en español](https://sacris21.github.io/SecureLens/?lang=es#challenge) · [Live report](https://sacris21.github.io/SecureLens/demo.html?v=0.2.1)
+
 Review SSH and Windows authentication logs offline. Find repeated failures, check whether a login succeeded soon afterwards, and jump back to the original line numbers. The Python 3.11+ command line uses only the standard library.
 
 ![Synthetic sample with three flagged sources, 22 failures, four successes and one skipped line](docs/overview.svg)
