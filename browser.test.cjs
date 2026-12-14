@@ -53,3 +53,19 @@ test('desktop parity on 100 shuffled sequences',()=>{
   assert.deepEqual(got,expected[i]);
  });
 });
+test('peak chart keeps exact identities and caps the displayed rows',()=>{
+ const rows=Array.from({length:12},(_,peak)=>({ip:'source-'+peak,host:'lab',peak}));
+ const top=context.chartRows(rows);
+ assert.equal(top.length,8);
+ assert.equal(top[0],rows[11]);
+ assert.equal(rows[0].peak,0);
+});
+test('CSV uses only filtered rows and quotes potentially active cells',()=>{
+ const report=run(win,2,300,true);
+ const csv=context.reportCSV(report.rows);
+ assert.match(csv,/source-1/);
+ assert.doesNotMatch(csv,/lab-win|learner|192\.0/);
+ assert.equal(csv.trim().split('\r\n').length,2);
+ assert.ok(context.reportCSV([{host:' =1,"x"',ip:'a',peak:0,count:1}]).includes('"\' =1,""x"""'));
+ assert.ok(html.includes(JSON.stringify(win.replaceAll('\r\n','\n'))));
+});
