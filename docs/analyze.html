@@ -50,6 +50,11 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 .trail li.ok::before{background:#75ebd2}.trail li.ok{color:#75ebd2}
 .trail time{overflow-wrap:anywhere}.trail b{margin-left:auto}
 @media print{.trail li{font-size:10px}}
+#coverage{padding:12px 16px;margin:12px 0;border-color:#b88c50}
+#coverage summary{display:flex;color:#ffd096;font-weight:600}
+#coverage p{margin:8px 0}
+#coverage-reasons>div{padding:8px 0;border-top:1px solid #34516a;overflow-wrap:anywhere}
+#coverage-reasons small{display:block;color:#b0c7d8}
 #lab{background:#102438;border:1px solid #33506a;border-radius:14px;padding:18px;margin:18px 0}
 #lab h2{margin-right:auto}#lab p{margin:8px 0}
 #comparison table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
@@ -82,6 +87,11 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <p id="status" role="status"></p>
 <div id="report" hidden>
 <div id="cards"></div>
+<details id="coverage" hidden>
+<summary id="coverage-summary"></summary>
+<p data-en="Only recognized events contribute to alerts. Skipped lines can include unrelated messages or authentication events that could not be read. Review the listed original line numbers in your own file. Raw text is never displayed here.">Solo los eventos reconocidos cuentan para las alertas. Las líneas omitidas pueden contener mensajes ajenos o accesos que no se pudieron leer. Consulta los números de línea indicados en tu archivo original. Aquí no se muestra el texto original.</p>
+<div id="coverage-reasons"></div>
+</details>
 <section id="lab">
 <div class="flex">
 <h2 data-en="Compare time windows">Comparar intervalos</h2>
@@ -122,26 +132,28 @@ function address(value){
  throw Error('address');
 }
 function parseLine(line){
+ if(!line.trim())return {reason:'blank'};
  let stamp,host,success,user,ip;
  if(line.trimStart().startsWith('{')){
-  const e=JSON.parse(line);
-  if(![4624,4625,'4624','4625'].includes(e.EventID))return;
+  let e;
+  try{e=JSON.parse(line)}catch{return {reason:'json'}}
+  if(![4624,4625,'4624','4625'].includes(e.EventID))return {reason:'unsupported'};
   ({TimeCreated:stamp,Computer:host,TargetUserName:user,IpAddress:ip}=e);
   success=Number(e.EventID)===4624;
  }else{
   const match=/^(\S+)\s+(\S+)\s+sshd(?:-session)?(?:\[\d+\])?: (Failed|Accepted) (?:password|publickey) for (?:invalid user )?(\S+) from ([0-9a-fA-F:.]+) port \d+\b/.exec(line);
-  if(!match)return;
+  if(!match)return {reason:'unsupported'};
   [,stamp,host,,user,ip]=match;
   success=match[3]==='Accepted';
  }
- if(![stamp,host,user,ip].every(v=>typeof v==='string'&&v.trim()&&v.length<=512))return;
+ if(![stamp,host,user,ip].every(v=>typeof v==='string'&&v.trim()&&v.length<=512))return {reason:'fields'};
  const iso=/^(\d{4}-\d\d-\d\d)T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.(\d+))?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(stamp);
- if(!iso||iso[1].startsWith('0000')||new Date(iso[1]).toISOString().slice(0,10)!==iso[1])return;
+ if(!iso||iso[1].startsWith('0000')||!Number.isFinite(Date.parse(iso[1]))||new Date(iso[1]).toISOString().slice(0,10)!==iso[1])return {reason:'timestamp'};
  const ms=Date.parse(stamp.replace(/\.\d+/,''));
- if(!Number.isFinite(ms))return;
+ if(!Number.isFinite(ms))return {reason:'timestamp'};
  const time=ms*1000+Number((iso[3]||'').padEnd(6,'0').slice(0,6));
- if(!Number.isSafeInteger(time))return;
- return {time,host,ip:address(ip),success,user};
+ if(!Number.isSafeInteger(time))return {reason:'timestamp'};
+ try{return {time,host,ip:address(ip),success,user}}catch{return {reason:'address'}}
 }
 function utcStamp(time){
  return new Date(Math.floor(time/1000)).toISOString().slice(0,-1)+String((time%1000+1000)%1000).padStart(3,'0')+'Z';
@@ -155,7 +167,16 @@ function timeline(row,times){
  return visible.map(line=>line===null?{omitted:refs.length-10}:
   {line,time:utcStamp(times.get(line)),success:line===row.follow?.line});
 }
-function analyze(text,threshold,seconds,hide,times){
+function coveragePercent(recognized,total){
+ if(!total || !recognized)return '0';
+ if(recognized===total)return '100';
+ const percent=Math.round(100*recognized/total);
+ return percent===100?'<100':percent===0?'<1':String(percent);
+}
+function analyze(text,threshold,seconds,hide,times,diagnostics,matchesByLine){
+ matchesByLine?.clear();
+ times?.clear();
+ diagnostics?.clear();
  if(!Number.isInteger(threshold)||threshold<1||threshold>1000||
     !Number.isInteger(seconds)||seconds<1||seconds>86400)throw Error('limits');
  const lines=text.split(/\r\n?|\n/,50002);
@@ -171,9 +192,16 @@ function analyze(text,threshold,seconds,hide,times){
  }
  let skipped=0,failed=0,accepted=0;
  for(const [index,line] of lines.entries()){
-  let e;
-  try{if(line.length<=16384)e=parseLine(line)}catch{}
-  if(!e){skipped++;continue}
+  const e=line.length>16384?{reason:'length'}:parseLine(line);
+  if(e.reason){
+   skipped++;
+   if(diagnostics){
+    if(!diagnostics.has(e.reason))diagnostics.set(e.reason,{count:0,lines:[]});
+    const info=diagnostics.get(e.reason);info.count++;
+    if(info.lines.length<10)info.lines.push(index+1);
+   }
+   continue;
+  }
   e.line=index+1;
   times?.set(e.line,e.time);
   e.success?accepted++:failed++;
@@ -196,7 +224,14 @@ function analyze(text,threshold,seconds,hide,times){
    if(count>=threshold&&!row[key]){
     const time=utcStamp(e.time);
     row[key]={time,line:e.line,evidence:failures.slice(start).map(f=>f.line)};
-    if(e.success)row[key].user=label('account',e.user);
+    if(e.success){
+     row[key].user=label('account',e.user);
+     if(matchesByLine && e.user!=='-'){
+      let same=0;
+      for(let i=start;i<failures.length;i++)if(failures[i].user===e.user)same++;
+      matchesByLine.set(e.line,same);
+     }
+    }
    }
   }
   rows.push(row);
@@ -238,7 +273,7 @@ let data=null,raw=null,sample=false,page=0,total=0,sequence=0,error='';
 function add(parent,tag,text=''){
  const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;
 }
-const times=new Map();
+const times=new Map(),diagnostics=new Map(),matchesByLine=new Map();
 let selected=null,filtered=[];
 $('offline').hidden=location.protocol==='file:';
 let comparison=null;
@@ -271,12 +306,35 @@ function reset(){
  page=0;$('search').value='';$('filter').value='all';
 }
 function clear(){
- sequence++;comparison=null;times.clear();raw=data=null;error='';sample=false;reset();
+ sequence++;comparison=null;times.clear();diagnostics.clear();matchesByLine.clear();raw=data=null;error='';sample=false;reset();
  $('file').value='';$('private').checked=true;
  $('alt').value=24;$('threshold').value=5;$('window').value=300;
  render();
 }
+function drawCoverage(d){
+ const panel=$('coverage'),target=$('coverage-reasons');
+ target.replaceChildren();
+ panel.hidden=!d||!d.skipped;
+ if(panel.hidden){panel.open=false;return}
+ const recognized=d.failed+d.accepted,total=recognized+d.skipped;
+ $('coverage-summary').textContent=t('Cobertura del análisis','Analysis coverage')+' · '+recognized+' / '+total+' ('+coveragePercent(recognized,total)+'%)';
+ const reasons={
+  blank:t('Línea vacía','Blank line'),
+  unsupported:t('Formato o evento no admitido','Unsupported format or event'),
+  json:t('JSON inválido','Invalid JSON'),
+  fields:t('Campos ausentes o demasiado largos','Missing or oversized fields'),
+  timestamp:t('Fecha inválida o sin zona horaria','Invalid timestamp or missing timezone'),
+  address:t('Dirección IP inválida','Invalid IP address'),
+  length:t('Línea superior a 16 384 caracteres','Line exceeds 16,384 characters')
+ };
+ for(const [reason,info] of diagnostics){
+  const item=add(target,'div');
+  add(item,'b',reasons[reason]+' · '+info.count);
+  add(item,'small',t('Líneas ','Lines ')+info.lines.join(', ')+(info.count>info.lines.length?' …':''));
+ }
+}
 function render(){
+ drawCoverage(data);
  drawComparison();
  filtered=[];$('bars').replaceChildren();$('guide').textContent='';
  $('rows').replaceChildren();$('cards').replaceChildren();$('report').hidden=!data;
@@ -332,6 +390,13 @@ function render(){
   add(line,'code',r.ip);add(line,'span',r.host);add(line,'span',t('Pico ','Peak ')+r.peak);
   add(line,'em',r.follow?t('Acceso tras fallos','Login after failures'):r.first?t('Fallos repetidos','Repeated failures'):t('Bajo el umbral','Below threshold')).className=r.follow?'high':r.first?'warn':'';
   add(box,'p',r.count+t(' eventos. Pico = máximo de fallos en el intervalo.',' events. Peak = most failures within the window.'));
+  if(r.follow){
+   const same=matchesByLine.get(r.follow.line);
+   const ratio=same+' / '+r.follow.evidence.length;
+   add(box,'p',same===undefined?t('Cuenta de acceso desconocida.','Login account unknown.'):
+    t('Fallos con el mismo nombre de usuario (coincidencia exacta): ','Failures with the same username (exact match): ')+ratio+
+    t('. Una IP puede ser compartida. Comprueba el acceso antes de sacar conclusiones.','. An IP can be shared. Verify the login before drawing conclusions.'));
+  }
   if(r.first){
    add(box,'p',r.follow?t('Secuencia hasta el acceso · UTC','Events leading to login · UTC'):t('Secuencia hasta la primera alerta · UTC','Events leading to first alert · UTC'));
    const list=add(box,'ol');list.className='trail';
@@ -354,15 +419,15 @@ function render(){
 }
 function calculate(){
  if(raw===null)return;
- comparison=null;times.clear();reset();data=null;error='';
- try{data=analyze(raw,$('threshold').valueAsNumber,$('window').valueAsNumber,$('private').checked,times)}
+ comparison=null;times.clear();diagnostics.clear();matchesByLine.clear();reset();data=null;error='';
+ try{data=analyze(raw,$('threshold').valueAsNumber,$('window').valueAsNumber,$('private').checked,times,diagnostics,matchesByLine)}
  catch(e){error=e.message==='size'?'size':'limits'}
  render();
 }
 async function load(file){
  if(!file)return;
  const token=++sequence;
- comparison=null;times.clear();raw=data=null;sample=false;error='';reset();$('private').checked=true;render();
+ comparison=null;times.clear();diagnostics.clear();matchesByLine.clear();raw=data=null;sample=false;error='';reset();$('private').checked=true;render();
  if(file.size>5242880){error='size';render();return}
  try{
   const bytes=await file.arrayBuffer();
