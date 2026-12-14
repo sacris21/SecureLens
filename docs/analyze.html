@@ -29,16 +29,33 @@ details{margin:7px 0}details p{padding:0 15px;margin:6px 0 12px;overflow-wrap:an
 @media(max-width:770px){#cards{grid-template-columns:repeat(2,1fr)}summary{grid-template-columns:1fr 1fr 16px}summary::after{grid-column:3;grid-row:1}header small{display:none}.push{margin:0}#drop{padding:14px}}
 @media print{body{background:white;color:black;font-size:11px;color-scheme:light}header,button,input,select,#drop,#settings,#paging,#privacy{display:none!important}
 details,article{background:white!important;break-inside:avoid}*{color:black!important}summary{grid-template-columns:repeat(4,1fr)}summary::after{display:none}}
+#insights{padding:18px;border:1px solid #33506a;border-radius:16px;background:linear-gradient(130deg,#142c42,#0e2032)}
+#insights p{font-size:14px;margin:6px 0 12px}
+#bars{display:grid;gap:4px}
+#bars button{display:grid;grid-template-columns:minmax(0,32%) 1fr 46px;align-items:center;text-align:left;gap:12px;background:transparent;padding:7px;border-color:transparent;font-size:13px}
+#bars span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bars b{text-align:right;font-variant-numeric:tabular-nums}
+#bars button:hover,#bars button[aria-pressed=true]{background:#203f56;border-color:#65d5c7}
+#bars i{display:block;background:#28445d;border-radius:4px;height:10px}
+#bars i i{background:#77e1cc}
+#bars .warn i i{background:#ffd096}
+#bars .high i i{background:#ffab99}
+#toolbar input{width:168px}
+#offline{font-size:14px;text-decoration:underline;text-underline-offset:4px}
+#guide{border-left:3px solid #78e5d1;padding-left:14px}
+@media print{#insights,#offline,#help,#guide{display:none}#toolbar{display:block}}
 </style>
 <header><a href="./"><b>◈ SecureLens</b></a><small data-en="LOCAL ANALYSIS">ANÁLISIS LOCAL</small><button id="lang">English</button></header>
 <main>
 <h1 data-en="Review authentication events">Revisa los accesos a tu sistema</h1>
 <p id="privacy" data-en="Files stay in this tab. No uploads, tracking or sign-in. Use only logs you are authorized to review.">El archivo se procesa en esta pestaña. Sin envíos al servidor, rastreo ni registro. Usa solo archivos que tengas permiso para revisar.</p>
+<p><a id="offline" href="analyze.html" download="SecureLens.html" data-en="Download the offline app · HTML">Descargar la aplicación sin conexión · HTML</a></p>
 <div id="drop" class="flex">
 <input id="file" type="file" hidden>
 <button class="primary" id="open" data-en="Open a file">Abrir archivo</button>
 <span data-en="or drop here · UTF-8 · SSH (ISO 8601) or Windows JSONL · 5 MiB">o suéltalo aquí · UTF-8 · SSH (ISO 8601) o Windows JSONL · 5 MiB</span>
-<button class="push" id="sample" data-en="Try sample">Probar ejemplo</button>
+<button class="push" id="sample" data-en="SSH sample">Ejemplo SSH</button>
+<button id="win" data-en="Windows sample">Ejemplo Windows</button>
 <button id="clear" data-en="Clear">Borrar</button></div>
 <div class="flex" id="settings">
 <label><span data-en="Failures">Fallos</span> <input type="number" id="threshold" min="1" max="1000" value="5" required></label>
@@ -52,10 +69,17 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <p id="status" role="status"></p>
 <div id="report" hidden>
 <div id="cards"></div>
+<section id="insights">
+<div class="flex"><h2 data-en="Peak failures by source">Pico de fallos por origen</h2>
+<button class="push" id="reset" data-en="Reset filters">Quitar filtros</button></div>
+<p data-en="Select a bar to isolate one IP and host. Up to eight sources, ordered by peak failures in the selected window.">Selecciona una barra para aislar una IP y un equipo. Se muestran hasta ocho orígenes, ordenados por pico de fallos en el intervalo elegido.</p>
+<div id="bars"></div></section>
+<p id="guide"></p>
 <div id="toolbar" class="flex"><h2 id="count"></h2>
 <input type="search" id="search" placeholder="IP o equipo" aria-label="Search">
 <select id="filter" aria-label="Filter"><option value="all" data-en="All sources">Todas</option><option value="alerts" data-en="Alerts only">Solo alertas</option><option value="login" data-en="Login after failures">Acceso tras fallos</option></select>
-<button class="push" id="json" data-en="Export JSON">Exportar JSON</button>
+<button class="push" id="csv" data-en="Filtered CSV">CSV filtrado</button>
+<button id="json" data-en="Export JSON">Exportar JSON</button>
 <button id="pdf" data-en="Print page / PDF">Imprimir página / PDF</button></div>
 <div id="rows"></div>
 <div id="paging" class="flex"><button id="prev" data-en="Previous">Anterior</button><span id="page"></span><button id="next" data-en="Next">Siguiente</button></div></div>
@@ -145,8 +169,21 @@ function analyze(text,threshold,seconds,hide){
  rows.sort((a,b)=>Number(!!b.follow)-Number(!!a.follow)||b.peak-a.peak);
  return {threshold,window:seconds,redacted:hide,failed,accepted,skipped,rows};
 }
+function chartRows(rows){
+ return [...rows].sort((a,b)=>b.peak-a.peak).slice(0,8);
+}
+function reportCSV(rows){
+ function cell(value){
+  let str=String(value);
+  if(/^[\s\u0000-\u001f]*[=+@-]/.test(str))str="'"+str;
+  return '"'+str.replaceAll('"','""')+'"';
+ }
+ const header='source,host,events,peak_failures,first_alert_utc,login_after_failures_utc,login_line';
+ return [header,...rows.map(r=>[r.ip,r.host,r.count,r.peak,r.first?.time||'',r.follow?.time||'',r.follow?.line||''].map(cell).join(','))].join('\r\n')+'\r\n';
+}
 </script>
 <script>
+const windowsExample="{\"EventID\":4625,\"TimeCreated\":\"2026-03-01T10:00:00Z\",\"Computer\":\"lab-win\",\"TargetUserName\":\"learner\",\"IpAddress\":\"192.0.2.40\"}\n{\"EventID\":4625,\"TimeCreated\":\"2026-03-01T10:01:00Z\",\"Computer\":\"lab-win\",\"TargetUserName\":\"learner\",\"IpAddress\":\"::ffff:192.0.2.40\"}\n{\"EventID\":4624,\"TimeCreated\":\"2026-03-01T10:01:02Z\",\"Computer\":\"lab-win\",\"TargetUserName\":\"learner\",\"IpAddress\":\"192.0.2.40\"}\n";
 const example="2026-03-01T10:00:00Z edge-01 sshd[100]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:06Z edge-01 sshd[101]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:12Z edge-01 sshd[102]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:18Z edge-01 sshd[103]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:24Z edge-01 sshd[104]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:30Z edge-01 sshd[105]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:36Z edge-01 sshd[106]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:42Z edge-01 sshd[107]: Accepted password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:01:00Z edge-02 sshd[110]: Failed password for demo from 192.0.2.12 port 4242 ssh2\n2026-03-01T10:01:06Z edge-02 sshd[111]: Failed password for demo from 192.0.2.12 port 4242 ssh2\n2026-03-01T10:01:12Z edge-02 sshd[112]: Failed password for demo from 192.0.2.12 port 4242 ssh2\n2026-03-01T10:01:18Z edge-02 sshd[113]: Failed password for demo from 192.0.2.12 port 4242 ssh2\n2026-03-01T10:01:24Z edge-02 sshd[114]: Failed password for demo from 192.0.2.12 port 4242 ssh2\n2026-03-01T10:01:30Z edge-02 sshd[115]: Failed password for demo from 192.0.2.12 port 4242 ssh2\n2026-03-01T10:02:00Z edge-01 sshd[120]: Failed password for demo from 192.0.2.13 port 4242 ssh2\n2026-03-01T10:02:06Z edge-01 sshd[121]: Failed password for demo from 192.0.2.13 port 4242 ssh2\n2026-03-01T10:02:12Z edge-01 sshd[122]: Failed password for demo from 192.0.2.13 port 4242 ssh2\n2026-03-01T10:02:18Z edge-01 sshd[123]: Failed password for demo from 192.0.2.13 port 4242 ssh2\n2026-03-01T10:02:24Z edge-01 sshd[124]: Failed password for demo from 192.0.2.13 port 4242 ssh2\n2026-03-01T10:03:00Z edge-02 sshd[130]: Failed password for demo from 192.0.2.14 port 4242 ssh2\n2026-03-01T10:03:06Z edge-02 sshd[131]: Failed password for demo from 192.0.2.14 port 4242 ssh2\n2026-03-01T10:03:12Z edge-02 sshd[132]: Failed password for demo from 192.0.2.14 port 4242 ssh2\n2026-03-01T10:03:18Z edge-02 sshd[133]: Accepted password for demo from 192.0.2.14 port 4242 ssh2\n2026-03-01T10:04:00Z edge-01 sshd[140]: Failed password for demo from 192.0.2.15 port 4242 ssh2\n2026-03-01T10:05:00Z edge-02 sshd[150]: Accepted password for demo from 192.0.2.16 port 4242 ssh2\n2026-03-01T10:06:00Z edge-01 sshd[160]: Accepted password for demo from 192.0.2.17 port 4242 ssh2\n2026-03-01T10:08:00Z edge-01 systemd: service ready\n";
 const $=id=>document.getElementById(id);
 let en=(new URLSearchParams(location.search).get('lang')||navigator.language).startsWith('en');
@@ -156,7 +193,10 @@ let data=null,raw=null,sample=false,page=0,total=0,sequence=0,error='';
 function add(parent,tag,text=''){
  const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;
 }
+let selected=null,filtered=[];
+$('offline').hidden=location.protocol==='file:';
 function reset(){
+ selected=null;
  page=0;$('search').value='';$('filter').value='all';
 }
 function clear(){
@@ -166,6 +206,7 @@ function clear(){
  render();
 }
 function render(){
+ filtered=[];$('bars').replaceChildren();$('guide').textContent='';
  $('rows').replaceChildren();$('cards').replaceChildren();$('report').hidden=!data;
  $('status').className=error?'error':'';
  const errors={
@@ -182,9 +223,32 @@ function render(){
   add(add($('cards'),'article',name),'b',n);
  }
  const query=$('search').value.trim().toLowerCase(),mode=$('filter').value;
- const matches=d.rows.filter(r=>(r.ip+' '+r.host).toLowerCase().includes(query)&&
+ const candidates=d.rows.filter(r=>(r.ip+' '+r.host).toLowerCase().includes(query)&&
  (mode==='all'||(mode==='alerts'?r.first:r.follow)));
- $('count').textContent=matches.length+t(' fuentes',' sources');
+ const top=chartRows(candidates);
+ $('insights').hidden=!d.rows.length;
+ for(const r of top){
+  const button=add($('bars'),'button');
+  const label=r.ip+' · '+r.host;
+  button.title=label;
+  button.setAttribute('aria-pressed',String(selected===r));
+  button.className=r.follow?'high':r.first?'warn':'';
+  add(button,'span',label);
+  add(add(button,'i'),'i').style.width=(100*r.peak/Math.max(1,top[0].peak))+'%';
+  add(button,'b',r.peak);
+  button.onclick=()=>{
+   selected=selected===r?null:r;page=0;render();
+   $('bars').children[top.indexOf(r)].focus();
+  };
+ }
+ const matches=filtered=selected?[selected]:candidates;
+ $('csv').disabled=!matches.length;
+ $('count').textContent=matches.length+(matches.length===1?t(' fuente',' source'):t(' fuentes',' sources'));
+ $('guide').textContent=matches.some(r=>r.follow)?
+ t('Comprueba si el acceso posterior era esperado. Una IP compartida puede agrupar cuentas distintas.','Check whether the later login was expected. A shared IP can group different accounts.'):
+ matches.some(r=>r.first)?t('Contrasta los fallos con los horarios previstos y revisa las líneas originales.','Compare failures with expected activity and review the original lines.'):
+ matches.length?t('Ningún origen visible supera o alcanza el umbral. Revisa las líneas omitidas.','No visible source meets the threshold. Review skipped lines.'):'';
+
  total=Math.ceil(matches.length/30);
  $('paging').hidden=total<2;$('prev').disabled=!page;$('next').disabled=page+1>=total;
  $('page').textContent=(page+1)+' / '+total;
@@ -224,8 +288,19 @@ async function load(file){
 function language(){
  document.documentElement.lang=en?'en':'es';
  for(const [e,es] of translations)e.textContent=t(es,e.dataset.en);
+ $('search').setAttribute('aria-label',t('Buscar','Search'));
+ $('filter').setAttribute('aria-label',t('Filtrar','Filter'));
  $('lang').textContent=t('English','Español');$('search').placeholder=t('IP o equipo','IP or host');render();
 }
+$('win').onclick=()=>{clear();sample=true;raw=windowsExample;$('threshold').value=2;calculate()};
+$('reset').onclick=()=>{reset();render()};
+$('csv').onclick=()=>{
+ if(!data||!filtered.length)return;
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\uFEFF',reportCSV(filtered)],{type:'text/csv;charset=utf-8'}));
+ a.download=data.redacted?'SecureLens-filtered-redacted.csv':'SecureLens-filtered.csv';
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+};
 $('open').onclick=()=>$('file').click();
 $('file').onchange=()=>{load($('file').files[0]);$('file').value=''};
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};
@@ -235,7 +310,7 @@ $('sample').onclick=()=>{clear();sample=true;raw=example;calculate()};
 $('clear').onclick=clear;$('apply').onclick=calculate;$('private').onchange=calculate;
 $('threshold').onchange=$('window').onchange=calculate;
 $('lang').onclick=()=>{en=!en;language()};
-$('search').oninput=$('filter').onchange=()=>{page=0;render()};
+$('search').oninput=$('filter').onchange=()=>{selected=null;page=0;render()};
 $('next').onclick=()=>{page++;render()};$('prev').onclick=()=>{page--;render()};
 $('json').onclick=()=>{
  if(!data)return;
