@@ -8,6 +8,12 @@ Review SSH and Windows authentication logs offline. Find repeated failures, chec
 
 ![Synthetic sample with three flagged sources, 22 failures, four successes and one skipped line](docs/overview.svg)
 
+## Replay a case
+
+[SSH · 42 seconds](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&lang=en) · [Windows · 3 events](https://sacris21.github.io/SecureLens/analyze.html?sample=windows&lang=en) · [Caso SSH en español](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&lang=es)
+
+Expand a flagged source to see the events leading to the first qualifying login or, if none exists, the first alert. UTC times follow event order. Line numbers refer to the original input. For more than ten failures the view shows the first and last five with a count between them. JSON keeps all evidence references. A shared IP and host can represent multiple people.
+
 ## Browser edition
 
 **Offline in one click** — open the analyzer and choose *Download the offline app*. Save the HTML file and open it in a current browser. No installer or account is required. The downloaded copy contains the application and synthetic examples only. Download it again to get updates.

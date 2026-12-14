@@ -69,3 +69,22 @@ test('CSV uses only filtered rows and quotes potentially active cells',()=>{
  assert.ok(context.reportCSV([{host:' =1,"x"',ip:'a',peak:0,count:1}]).includes('"\' =1,""x"""'));
  assert.ok(html.includes(JSON.stringify(win.replaceAll('\r\n','\n'))));
 });
+test('timeline follows event times without retaining identities',()=>{
+ const times=new Map();
+ const data=context.analyze(win.trim().split('\n').reverse().join('\n'),2,300,true,times);
+ const trail=JSON.parse(JSON.stringify(context.timeline(data.rows[0],times)));
+ assert.deepEqual(trail.map(x=>x.line),[3,2,1]);
+ assert.deepEqual(trail.map(x=>x.success),[false,false,true]);
+ assert.doesNotMatch(JSON.stringify(trail),/192\.0|lab-win|learner/);
+ assert.equal(JSON.stringify(data),JSON.stringify(run(win.trim().split('\n').reverse().join('\n'),2,300,true)));
+});
+test('timeline avoids duplicate triggers and bounds long lists',()=>{
+ const times=new Map();
+ const lines=Array(15).fill(sample.split('\n')[0]).join('\n');
+ const d=context.analyze(lines,15,300,true,times);
+ const trail=context.timeline(d.rows[0],times);
+ assert.equal(trail.length,11);
+ assert.equal(trail[5].omitted,5);
+ assert.equal(trail.at(-1).line,15);
+ assert.equal(context.timeline({first:null,follow:null},times).length,0);
+});
