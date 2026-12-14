@@ -1,10 +1,18 @@
 # SecureLens
 
+**[Analyze a file locally](https://sacris21.github.io/SecureLens/analyze.html?lang=en) · [Analizar en español](https://sacris21.github.io/SecureLens/analyze.html?lang=es)**
+
 [Try the one-minute challenge](https://sacris21.github.io/SecureLens/?lang=en#challenge) · [Reto en español](https://sacris21.github.io/SecureLens/?lang=es#challenge) · [Live report](https://sacris21.github.io/SecureLens/demo.html?v=0.2.1)
 
 Review SSH and Windows authentication logs offline. Find repeated failures, check whether a login succeeded soon afterwards, and jump back to the original line numbers. The Python 3.11+ command line uses only the standard library.
 
 ![Synthetic sample with three flagged sources, 22 failures, four successes and one skipped line](docs/overview.svg)
+
+## Browser edition
+
+Open **docs/analyze.html** offline or use the links above. Choose a UTF-8 file or drag it into the panel. The page processes it in memory without uploading the log. Use Try sample to explore the included data. Identifiers are hidden by default for each new file. Clear drops the current results. The JSON export contains every source, including those outside the current filter. Printing includes the current page of up to 30 sources and overall totals.
+
+The browser accepts ISO 8601 timestamps with T and an explicit zone for OpenSSH, and Windows JSONL as described below. It skips unsupported lines, lines longer than 16,384 characters and fields over 512 characters. Use the Python version for classic syslog or files over 5 MiB or 50,000 lines. Time and line numbers remain in redacted reports.
 
 ## Desktop · 0.2.1
 

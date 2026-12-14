@@ -1,0 +1,55 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const {execFileSync} = require('node:child_process');
+const html = fs.readFileSync('docs/analyze.html','utf8');
+const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(match=>match[1]);
+const context = vm.createContext({URL});
+new vm.Script(scripts[1]);
+vm.runInContext(scripts[0], context);
+const run = (text,n=5,w=300,hide=false)=>JSON.parse(JSON.stringify(context.analyze(text,n,w,hide)));
+const sample=fs.readFileSync('examples/demo.log','utf8');
+const win=fs.readFileSync('windows.jsonl','utf8');
+test('synthetic sample stays in sync and private',()=>{
+ assert.ok(html.includes(JSON.stringify(sample.replaceAll('\r\n','\n'))));
+ const r=run(sample,5,300,true);
+ assert.deepEqual([r.failed,r.accepted,r.skipped,r.rows.length],[22,4,1,7]);
+ assert.doesNotMatch(JSON.stringify(r),/192\.0|edge-|demo/);
+ assert.equal(r.rows[0].follow.line,8);
+});
+test('Windows and mapped IPv6',()=>{
+ const r=run(win,2);
+ assert.equal(r.rows.length,1);
+ assert.deepEqual(r.rows[0].follow.evidence,[1,2]);
+});
+test('invalid addresses, dates and empty files',()=>{
+ const s=sample.split('\n')[0];
+ assert.equal(run([s.replace('192.0.2.11','999.0.0.0'),s.replace('03-01','02-30'),'{}','{'].join('\n')).skipped,4);
+ assert.equal(run('').rows.length,0);
+ assert.throws(()=>run('x\n'.repeat(50001)),/size/);
+ assert.throws(()=>run('',0),/limits/);
+});
+test('inclusive window and submillisecond precision',()=>{
+ const s=sample.split('\n')[0];
+ const later=s.replace('10:00:00Z','11:05:00.000000+01:00');
+ assert.equal(run(later+'\n'+s,2).rows[0].peak,2);
+ assert.equal(run(later.replace('000000','000001')+'\n'+s,2).rows[0].peak,1);
+});
+test('desktop parity on 100 shuffled sequences',()=>{
+ let seed=903;
+ const rand=n=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)%n);
+ const sets=Array.from({length:100},()=>Array.from({length:40},()=>{
+  const time=new Date(Date.UTC(2026,1,1,0,0,rand(950))).toISOString();
+  return time+' lab-'+rand(3)+' sshd[84]: '+(rand(5)?'Failed':'Accepted')+' password for alice from 192.0.2.'+rand(3)+' port 22 ssh2';
+ }));
+ const expected=JSON.parse(execFileSync('python',['-c',
+  'import json,sys,securelens; print(json.dumps([securelens.analyze(lines,3,200) for lines in json.load(sys.stdin)]))'],
+  {input:JSON.stringify(sets),encoding:'utf8',maxBuffer:8000000}));
+ sets.forEach((lines,i)=>{
+  const got=run(lines.join('\n'),3,200);
+  delete got.redacted;
+  for(const row of got.rows)for(const e of [row.first,row.follow])if(e)e.time=e.time.replace('.000000Z','+00:00');
+  assert.deepEqual(got,expected[i]);
+ });
+});
