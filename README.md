@@ -44,7 +44,11 @@ Abre un acceso tras fallos para ver cuántos fallos del intervalo coinciden exac
 **Analysis coverage / Cobertura del análisis.** When lines are skipped, expand the coverage panel to see the recognized proportion, counts grouped by reason and up to ten original line numbers per reason. This helps distinguish unrelated events from unreadable timestamps, invalid JSON or addresses, and input limits. A quiet report with low coverage does not establish that a system is safe. The panel is local and contains no raw log text or identifiers; existing JSON and CSV export formats remain unchanged.
 
 
-## Desktop · 0.2.1
+## Desktop · 0.2.2
+
+**Coverage** shows the fraction of recognized lines and the first ten line numbers per skip reason. Open **Example** to check 26 of 27 recognized lines. Select the first source to see seven exact username matches out of seven failures. Matching is case-sensitive and limited to the active time window. A shared IP cannot identify an individual. These diagnostics stay out of JSON and HTML exports.
+
+En **Example**, pulsa **Coverage** para ver por qué se omitió la línea 27. Selecciona la primera alerta para ver cuántos fallos corresponden al mismo nombre de usuario. Los diagnósticos se calculan localmente y se borran al cambiar de archivo.
 
 **Report fix.** A chart selection now matches exactly one host and IP. Earlier reports could include similarly named sources in the printed results. Regenerate existing HTML reports with 0.2.1 to apply the fix. Selecting the same bar again clears the selection.
 

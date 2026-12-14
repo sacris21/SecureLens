@@ -31,32 +31,79 @@ def normalize(line, year, offset):
     return f"{year:04}-{month:02}-{int(match[2]):02}T{match[3]}{offset} {match[4]}"
 
 
-def parse_event(line, year=None, offset=None):
+class Diagnostics:
+    """Optional UI-only counters, never part of a saved report."""
+
+    def __init__(self):
+        self.skips = {}
+        self.matches = {}
+
+    def skip(self, reason, number):
+        count, lines = self.skips.get(reason, (0, []))
+        if count < 10:
+            lines.append(number)
+        self.skips[reason] = count + 1, lines
+
+    def summary(self, report):
+        valid = report["accepted"] + report["failed"]
+        total = valid + report["skipped"]
+        if not total:
+            return "Empty file. No events to review."
+        percent = round(valid * 100 / total)
+        label = "<100" if percent == 100 and valid < total else str(percent)
+        if valid and not percent:
+            label = "<1"
+        return f"Coverage: {valid} / {total} ({label}%)"
+
+    def details(self, report):
+        parts = [self.summary(report)]
+        for reason, (count, lines) in self.skips.items():
+            parts.append(f"{reason}: {count} · Lines " + ", ".join(map(str, lines)))
+        if self.skips:
+            parts.append("Up to 10 line numbers per reason. Review omitted lines locally.")
+        return "\n".join(parts)
+
+
+def parse_event(line, year=None, offset=None, *, diagnostics=None, number=None):
     """Read an OpenSSH event or a normalized Windows Security JSON record."""
+    def skip(reason):
+        if diagnostics is not None:
+            diagnostics.skip(reason, number)
+        return None
+
+    if not line.strip():
+        return skip("Blank line")
     if line.lstrip().startswith("{"):
         try:
             item = json.loads(line)
             if not isinstance(item, dict):
-                return None
+                return skip("Unsupported event")
             event_id = str(item.get("EventID"))
             if event_id not in ("4624", "4625"):
-                return None
+                return skip("Unsupported event")
             data = [item.get(field) for field in
                     ("TimeCreated", "Computer", "TargetUserName", "IpAddress")]
             if not all(isinstance(v, str) and v.strip() for v in data):
-                return None
+                return skip("Missing or invalid fields")
             stamp, host, user, address = data
             return stamp, host, "Accepted" if event_id == "4624" else "Failed", user, address
         except (ValueError, RecursionError):
-            return None
+            return skip("Invalid JSON")
     if year is not None:
         line = normalize(line, year, offset)
     match = PATTERN.match(line)
-    return match.groups() if match else None
+    if match:
+        return match.groups()
+    if year is None and CLASSIC.match(line):
+        return skip("Classic syslog needs year and UTC offset")
+    return skip("Unsupported format or event")
 
 
-def analyze(lines, threshold=5, window=300, *, year=None, offset=None):
+def analyze(lines, threshold=5, window=300, *, year=None, offset=None, diagnostics=None):
     """Count one alert per host and source, using an inclusive sliding window."""
+    if diagnostics is not None:
+        diagnostics.skips.clear()
+        diagnostics.matches.clear()
     if threshold < 1 or window < 1:
         raise ValueError("Threshold and window must be positive")
     if (year is None) != (offset is None):
@@ -68,21 +115,25 @@ def analyze(lines, threshold=5, window=300, *, year=None, offset=None):
     groups = defaultdict(list)
     skipped = failed = accepted = 0
     for number, line in enumerate(lines, 1):
-        event = parse_event(line, year, offset)
+        event = parse_event(line, year, offset, diagnostics=diagnostics, number=number)
         if not event:
             skipped += 1
             continue
         stamp, host, status, user, address = event
         try:
+            reason = "Invalid timestamp or missing timezone"
             moment = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
             if moment.tzinfo is None:
                 raise ValueError
             moment = moment.astimezone(timezone.utc)
+            reason = "Invalid IP address"
             if "%" in address:
                 raise ValueError
             addr = ipaddress.ip_address(address)
             ip = str(getattr(addr, "ipv4_mapped", None) or addr)
         except (ValueError, OverflowError):
+            if diagnostics is not None:
+                diagnostics.skip(reason, number)
             skipped += 1
             continue
         success = status == "Accepted"
@@ -100,14 +151,16 @@ def analyze(lines, threshold=5, window=300, *, year=None, offset=None):
                 recent.popleft()
             if success:
                 if len(recent) >= threshold and not follow:
+                    if diagnostics is not None and user != "-":
+                        diagnostics.matches[number] = sum(name == user for _, _, name in recent)
                     follow = dict(line=number, user=user, time=moment.isoformat(),
-                                  evidence=[n for _, n in recent])
+                                  evidence=[n for _, n, _ in recent])
                 continue
-            recent.append((moment, number))
+            recent.append((moment, number, user))
             peak = max(peak, len(recent))
             if len(recent) >= threshold and not first:
                 first = dict(line=number, time=moment.isoformat(),
-                             evidence=[n for _, n in recent])
+                             evidence=[n for _, n, _ in recent])
         rows.append(dict(host=host, ip=ip, peak=peak, first=first, follow=follow,
                          count=len(events)))
     rows.sort(key=lambda r: (bool(r["follow"]), r["peak"]), reverse=True)

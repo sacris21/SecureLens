@@ -10,6 +10,9 @@ ui = Desktop(root)
 root.update()
 assert len(ui.tree.get_children()) == 7
 assert ui.result["rows"][0]["ip"] == "source-1"
+assert "26 / 27 (96%)" in ui.stats.cget("text")
+assert "Lines 27" in ui.diagnostics.details(ui.result)
+assert "7 / 7" in ui.info.cget("text")
 ui.query.set("source-2")
 root.update()
 assert len(ui.tree.get_children()) == 1
@@ -17,6 +20,8 @@ ui.threshold.set("2")
 ui.load(ROOT / "windows.jsonl")
 root.update()
 assert ui.result["rows"][0]["follow"]["line"] == 3
+assert not ui.diagnostics.skips
+assert "2 / 2" in ui.info.cget("text")
 ui.private.set(False)
 ui.refresh()
 root.update()

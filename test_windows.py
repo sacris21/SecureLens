@@ -29,3 +29,39 @@ class WindowsTests(unittest.TestCase):
         lines = self.lines + ["2026-03-01T10:01:05Z server sshd: Failed password for test from 192.0.2.40 port 22"]
         report = analyze(lines)
         self.assertEqual((report["failed"], report["accepted"], len(report["rows"])), (3, 1, 2))
+
+    def test_diagnostics_and_export_parity(self):
+        from securelens import Diagnostics
+        d = Diagnostics()
+        lines = self.lines + ["{private-data"] * 1000 + [" ", "{}", '{"EventID":4625}',
+                 self.lines[0].replace("03-01", "02-30"), self.lines[0].replace("192.0.2.40", "-")]
+        result = analyze(lines, 2, diagnostics=d)
+        self.assertEqual(result, analyze(lines, 2))
+        self.assertEqual(d.skips["Invalid JSON"], (1000, list(range(4, 14))))
+        self.assertEqual(sum(v[0] for v in d.skips.values()), 1005)
+        self.assertEqual(len(d.skips), 6)
+        self.assertIn("<1%", d.summary(result))
+        self.assertNotIn("private-data", d.details(result))
+        self.assertEqual(d.matches, {3: 2})
+        clean = analyze([], diagnostics=d)
+        self.assertFalse(d.skips or d.matches)
+        self.assertIn("Empty", d.summary(clean))
+        self.assertIn("<100%", d.summary(analyze(self.lines * 100 + ["bad"])))
+
+    def test_shared_ip_and_window(self):
+        from securelens import Diagnostics
+        d = Diagnostics()
+        lines = self.lines.copy()
+        lines[0] = lines[0].replace("learner", "Learner")
+        analyze(lines, 2, 62, diagnostics=d)
+        self.assertEqual(d.matches, {3: 1})
+        analyze(lines, 2, 61, diagnostics=d)
+        self.assertFalse(d.matches)
+        lines[2] = lines[2].replace("learner", "-")
+        analyze(lines, 2, 62, diagnostics=d)
+        self.assertFalse(d.matches)
+
+    def test_desktop_version(self):
+        version = next(line.split("=")[1] for line in (ROOT / "installer.iss").read_text().splitlines()
+                       if line.startswith("AppVersion="))
+        self.assertIn("SecureLens  ·  " + version, (ROOT / "desktop.py").read_text(encoding="utf8"))

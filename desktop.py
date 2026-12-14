@@ -4,7 +4,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import webbrowser
 
-from securelens import SAMPLE, analyze, redact, render
+from securelens import Diagnostics, SAMPLE, analyze, redact, render
 
 BG, PANEL, FG, MUTED, ACCENT = "#0b1626", "#162940", "#f0f7ff", "#b2c7dc", "#6aead1"
 
@@ -12,7 +12,7 @@ BG, PANEL, FG, MUTED, ACCENT = "#0b1626", "#162940", "#f0f7ff", "#b2c7dc", "#6ae
 class Desktop:
     def __init__(self, root):
         self.root = root
-        root.title("SecureLens  ·  0.2.1")
+        root.title("SecureLens  ·  0.2.2")
         root.geometry("1000x720")
         root.minsize(800, 620)
         root.configure(bg=BG)
@@ -40,7 +40,9 @@ class Desktop:
         ttk.Checkbutton(controls, text="Redact", variable=self.private,
                         command=self.refresh).pack(side="left", padx=6)
         self.button(controls, "Apply", self.refresh)
-        self.stats = self.label(self.line(), "", 13, ACCENT)
+        status = self.line()
+        self.button(status, "Coverage", self.show_coverage)
+        self.stats = self.label(status, "", 11, ACCENT)
         toolbar = self.line()
         self.query = self.field(toolbar, "Search", "", 22)
         self.query.trace_add("write", self.filter_rows)
@@ -96,7 +98,12 @@ class Desktop:
         self.path = path
         self.refresh()
 
+    def show_coverage(self):
+        if self.result is not None:
+            messagebox.showinfo("Analysis coverage", self.diagnostics.details(self.result))
+
     def refresh(self):
+        self.diagnostics = Diagnostics()
         self.result = None
         self.stats.config(text="")
         self.query.set("")
@@ -104,7 +111,7 @@ class Desktop:
             year = int(self.year.get()) if self.year.get() else None
             with open(self.path, encoding="utf-8-sig", errors="replace") as stream:
                 report = analyze(stream, int(self.threshold.get()), int(self.window.get()),
-                                 year=year, offset=self.offset.get() or None)
+                                 diagnostics=self.diagnostics, year=year, offset=self.offset.get() or None)
             self.result = redact(report) if self.private.get() else report
         except (ValueError, OSError) as exc:
             messagebox.showerror("Could not analyze log", str(exc))
@@ -113,7 +120,7 @@ class Desktop:
         flagged = sum(bool(r["first"]) for r in report["rows"])
         self.stats.config(text=f"{title}     /     {flagged} flagged     ·     "
                           f"{report['failed']} failed     ·     {report['accepted']} accepted"
-                          f"     ·     {report['skipped']} skipped")
+                          f"     ·     {report['skipped']} skipped   ·   {self.diagnostics.summary(report)}")
         self.filter_rows()
 
     def filter_rows(self, *_):
@@ -145,6 +152,9 @@ class Desktop:
             follow = row["follow"]
             parts.append(f"Accepted login for {follow['user']} on line {follow['line']}"
                          f" · Prior failures (first 12) {follow['evidence'][:12]}")
+            same = self.diagnostics.matches.get(follow["line"])
+            parts.append("Login username unknown." if same is None else
+                         f"Exact username matches: {same} / {len(follow['evidence'])} failures. IPs can be shared.")
         self.info.config(text="\n".join(parts))
 
     def export(self, as_json):
