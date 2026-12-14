@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SecureLens · Local</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:0 4% 50px;font:15px/1.5 system-ui;background:#0a1524;color:#edf6ff;color-scheme:dark}
+header,.flex,summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{height:74px;border-bottom:1px solid #30445c;font-size:20px}a{color:#7eefda;text-decoration:none}
+header small{font-size:11px;letter-spacing:1.6px;color:#7eefda}header button,.push{margin-left:auto}
+h1{font-size:clamp(28px,4vw,46px);letter-spacing:-.04em;line-height:1.1;margin:32px 0 8px}h2{font-size:19px;margin:0}
+p,label,footer{color:#bed0e3}p{margin:6px 0 18px}
+button,input,select{font:inherit;border:1px solid #36516c;background:#142941;border-radius:9px;color:inherit;padding:9px 13px;max-width:100%}
+button{cursor:pointer;font-weight:600}button:hover,button:focus-visible{border-color:#73e8ce}
+button.primary{background:#75ebd2;border-color:#75ebd2;color:#0b1c2f}button:disabled{opacity:.5;cursor:default}
+#drop{border:1px dashed #538797;border-radius:15px;padding:20px;background:#102338}#drop.over{border-color:#75ebd2;background:#184258}
+#drop span{font-size:14px;color:#b9cddd}#settings{margin:18px 0}input[type=number]{width:89px}input[type=checkbox]{accent-color:#75ebd2}
+#status{color:#7bebd2;overflow-wrap:anywhere}#status.error{color:#ffb7a3}
+#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0 24px}
+article,details{background:#13263c;border:1px solid #273f59;border-radius:12px}
+article{padding:16px;color:#bcd2e7}article b{display:block;color:white;font-size:30px}
+article:first-child{background:#173f43}article:first-child b{color:#83f4da}
+summary{display:grid;grid-template-columns:1.3fr 1fr 1fr 1.6fr 14px;padding:13px 15px;cursor:pointer}
+summary::-webkit-details-marker{display:none}summary::after{content:'+'}details[open] summary::after{content:'−'}
+summary span,code{overflow-wrap:anywhere}summary em{font:600 13px system-ui;color:#7bebd2}em.warn{color:#ffd095}em.high{color:#ffad9d}
+details{margin:7px 0}details p{padding:0 15px;margin:6px 0 12px;overflow-wrap:anywhere}
+#toolbar{margin:14px 0}#paging{justify-content:center;margin:15px 0}footer{margin-top:24px;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:770px){#cards{grid-template-columns:repeat(2,1fr)}summary{grid-template-columns:1fr 1fr 16px}summary::after{grid-column:3;grid-row:1}header small{display:none}.push{margin:0}#drop{padding:14px}}
+@media print{body{background:white;color:black;font-size:11px;color-scheme:light}header,button,input,select,#drop,#settings,#paging,#privacy{display:none!important}
+details,article{background:white!important;break-inside:avoid}*{color:black!important}summary{grid-template-columns:repeat(4,1fr)}summary::after{display:none}}
+</style>
+<header><a href="./"><b>◈ SecureLens</b></a><small data-en="LOCAL ANALYSIS">ANÁLISIS LOCAL</small><button id="lang">English</button></header>
+<main>
+<h1 data-en="Review authentication events">Revisa los accesos a tu sistema</h1>
+<p id="privacy" data-en="Files stay in this tab. No uploads, tracking or sign-in. Use only logs you are authorized to review.">El archivo se procesa en esta pestaña. Sin envíos al servidor, rastreo ni registro. Usa solo archivos que tengas permiso para revisar.</p>
+<div id="drop" class="flex">
+<input id="file" type="file" hidden>
+<button class="primary" id="open" data-en="Open a file">Abrir archivo</button>
+<span data-en="or drop here · UTF-8 · SSH (ISO 8601) or Windows JSONL · 5 MiB">o suéltalo aquí · UTF-8 · SSH (ISO 8601) o Windows JSONL · 5 MiB</span>
+<button class="push" id="sample" data-en="Try sample">Probar ejemplo</button>
+<button id="clear" data-en="Clear">Borrar</button></div>
+<div class="flex" id="settings">
+<label><span data-en="Failures">Fallos</span> <input type="number" id="threshold" min="1" max="1000" value="5" required></label>
+<label><span data-en="Seconds">Segundos</span> <input type="number" id="window" min="1" max="86400" value="300" required></label>
+<label><input id="private" type="checkbox" checked> <span data-en="Hide identifiers">Ocultar identificadores</span></label>
+<button id="apply" data-en="Recalculate">Recalcular</button>
+</div>
+<details id="help"><summary style="display:flex" data-en="Supported formats and limitations">Formatos admitidos y límites</summary>
+<p data-en="One event per line. SSH needs a timestamp with Z or UTC offset. For traditional syslog dates use the desktop app. Windows Security requires JSONL from export-windows.ps1 (4624/4625), not EVTX. Maximum 50,000 lines.">Un evento por línea. SSH necesita una fecha con Z o desfase UTC. Para fechas syslog clásicas usa la aplicación de escritorio. Windows Security requiere el JSONL de export-windows.ps1 (4624/4625), no EVTX. Máximo de 50 000 líneas.</p>
+<p data-en="Groups combine accounts sharing a host and IP. A login after failures can be legitimate. Hidden identifiers are replaced with labels, but times and line numbers remain. JSON includes all sources. Print shows only the current page.">Se agrupan las cuentas que comparten equipo e IP. Un acceso tras varios fallos puede ser legítimo. Al ocultar identificadores se conservan horas y números de línea. El JSON incluye todas las fuentes. La impresión recoge solo la página visible.</p></details>
+<p id="status" role="status"></p>
+<div id="report" hidden>
+<div id="cards"></div>
+<div id="toolbar" class="flex"><h2 id="count"></h2>
+<input type="search" id="search" placeholder="IP o equipo" aria-label="Search">
+<select id="filter" aria-label="Filter"><option value="all" data-en="All sources">Todas</option><option value="alerts" data-en="Alerts only">Solo alertas</option><option value="login" data-en="Login after failures">Acceso tras fallos</option></select>
+<button class="push" id="json" data-en="Export JSON">Exportar JSON</button>
+<button id="pdf" data-en="Print page / PDF">Imprimir página / PDF</button></div>
+<div id="rows"></div>
+<div id="paging" class="flex"><button id="prev" data-en="Previous">Anterior</button><span id="page"></span><button id="next" data-en="Next">Siguiente</button></div></div>
+<footer data-en="Times in UTC · Open a row to inspect evidence. Review skipped lines before drawing conclusions.">Horas en UTC · Abre una fila para consultar las evidencias. Revisa las líneas omitidas antes de sacar conclusiones.</footer>
+</main>
+<script id="engine">
+'use strict';
+function address(value){
+ if(/^[0-9.]+$/.test(value)){
+  const parts=value.split('.');
+  if(parts.length===4 && parts.every(p=>/^(0|[1-9]\d{0,2})$/.test(p)&&Number(p)<256)) return value;
+ }else if(value.includes(':') && /^[0-9a-f:.]+$/i.test(value)){
+  const ip=new URL('http://['+value+']/').hostname.slice(1,-1);
+  const mapped=/^::ffff:([a-f0-9]+):([a-f0-9]+)$/.exec(ip);
+  if(!mapped)return ip;
+  return mapped.slice(1).flatMap(x=>[parseInt(x,16)>>8,parseInt(x,16)&255]).join('.');
+ }
+ throw Error('address');
+}
+function parseLine(line){
+ let stamp,host,success,user,ip;
+ if(line.trimStart().startsWith('{')){
+  const e=JSON.parse(line);
+  if(![4624,4625,'4624','4625'].includes(e.EventID))return;
+  ({TimeCreated:stamp,Computer:host,TargetUserName:user,IpAddress:ip}=e);
+  success=Number(e.EventID)===4624;
+ }else{
+  const match=/^(\S+)\s+(\S+)\s+sshd(?:-session)?(?:\[\d+\])?: (Failed|Accepted) (?:password|publickey) for (?:invalid user )?(\S+) from ([0-9a-fA-F:.]+) port \d+\b/.exec(line);
+  if(!match)return;
+  [,stamp,host,,user,ip]=match;
+  success=match[3]==='Accepted';
+ }
+ if(![stamp,host,user,ip].every(v=>typeof v==='string'&&v.trim()&&v.length<=512))return;
+ const iso=/^(\d{4}-\d\d-\d\d)T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.(\d+))?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(stamp);
+ if(!iso||iso[1].startsWith('0000')||new Date(iso[1]).toISOString().slice(0,10)!==iso[1])return;
+ const ms=Date.parse(stamp.replace(/\.\d+/,''));
+ if(!Number.isFinite(ms))return;
+ const time=ms*1000+Number((iso[3]||'').padEnd(6,'0').slice(0,6));
+ if(!Number.isSafeInteger(time))return;
+ return {time,host,ip:address(ip),success,user};
+}
+function analyze(text,threshold,seconds,hide){
+ if(!Number.isInteger(threshold)||threshold<1||threshold>1000||
+    !Number.isInteger(seconds)||seconds<1||seconds>86400)throw Error('limits');
+ const lines=text.split(/\r\n?|\n/,50002);
+ if(lines.at(-1)==='')lines.pop();
+ if(lines.length>50000)throw Error('size');
+ const groups=new Map(), labels=new Map();
+ function label(type,value){
+  if(!hide)return value;
+  if(!labels.has(type))labels.set(type,new Map());
+  const map=labels.get(type);
+  if(!map.has(value))map.set(value,type+'-'+(map.size+1));
+  return map.get(value);
+ }
+ let skipped=0,failed=0,accepted=0;
+ for(const [index,line] of lines.entries()){
+  let e;
+  try{if(line.length<=16384)e=parseLine(line)}catch{}
+  if(!e){skipped++;continue}
+  e.line=index+1;
+  e.success?accepted++:failed++;
+  const key=JSON.stringify([e.host,e.ip]);
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(e);
+ }
+ const rows=[];
+ for(const events of groups.values()){
+  events.sort((a,b)=>a.time-b.time||a.line-b.line);
+  const row={host:label('host',events[0].host),ip:label('source',events[0].ip),count:events.length,peak:0,first:null,follow:null};
+  const failures=[];
+  let start=0;
+  for(const e of events){
+   while(start<failures.length&&e.time-failures[start].time>seconds*1000000)start++;
+   if(!e.success)failures.push(e);
+   const count=failures.length-start;
+   row.peak=Math.max(row.peak,count);
+   const key=e.success?'follow':'first';
+   if(count>=threshold&&!row[key]){
+    const time=new Date(Math.floor(e.time/1000)).toISOString().slice(0,-1)+String((e.time%1000+1000)%1000).padStart(3,'0')+'Z';
+    row[key]={time,line:e.line,evidence:failures.slice(start).map(f=>f.line)};
+    if(e.success)row[key].user=label('account',e.user);
+   }
+  }
+  rows.push(row);
+ }
+ rows.sort((a,b)=>Number(!!b.follow)-Number(!!a.follow)||b.peak-a.peak);
+ return {threshold,window:seconds,redacted:hide,failed,accepted,skipped,rows};
+}
+</script>
+<script>
+const example="2026-03-01T10:00:00Z edge-01 sshd[100]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:06Z edge-01 sshd[101]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:12Z edge-01 sshd[102]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:18Z edge-01 sshd[103]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:24Z edge-01 sshd[104]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:30Z edge-01 sshd[105]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:36Z edge-01 sshd[106]: Failed password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:00:42Z edge-01 sshd[107]: Accepted password for demo from 192.0.2.11 port 4242 ssh2\n2026-03-01T10:01:00Z edge-02 sshd[110]: Failed password for demo from 192.0.2.12 port 4242 ssh2\n2026-03-01T10:01:06Z edge-02 sshd[111]: Failed password for demo from 192.0.2.12 port 4242 ssh2\n2026-03-01T10:01:12Z edge-02 sshd[112]: Failed password for demo from 192.0.2.12 port 4242 ssh2\n2026-03-01T10:01:18Z edge-02 sshd[113]: Failed password for demo from 192.0.2.12 port 4242 ssh2\n2026-03-01T10:01:24Z edge-02 sshd[114]: Failed password for demo from 192.0.2.12 port 4242 ssh2\n2026-03-01T10:01:30Z edge-02 sshd[115]: Failed password for demo from 192.0.2.12 port 4242 ssh2\n2026-03-01T10:02:00Z edge-01 sshd[120]: Failed password for demo from 192.0.2.13 port 4242 ssh2\n2026-03-01T10:02:06Z edge-01 sshd[121]: Failed password for demo from 192.0.2.13 port 4242 ssh2\n2026-03-01T10:02:12Z edge-01 sshd[122]: Failed password for demo from 192.0.2.13 port 4242 ssh2\n2026-03-01T10:02:18Z edge-01 sshd[123]: Failed password for demo from 192.0.2.13 port 4242 ssh2\n2026-03-01T10:02:24Z edge-01 sshd[124]: Failed password for demo from 192.0.2.13 port 4242 ssh2\n2026-03-01T10:03:00Z edge-02 sshd[130]: Failed password for demo from 192.0.2.14 port 4242 ssh2\n2026-03-01T10:03:06Z edge-02 sshd[131]: Failed password for demo from 192.0.2.14 port 4242 ssh2\n2026-03-01T10:03:12Z edge-02 sshd[132]: Failed password for demo from 192.0.2.14 port 4242 ssh2\n2026-03-01T10:03:18Z edge-02 sshd[133]: Accepted password for demo from 192.0.2.14 port 4242 ssh2\n2026-03-01T10:04:00Z edge-01 sshd[140]: Failed password for demo from 192.0.2.15 port 4242 ssh2\n2026-03-01T10:05:00Z edge-02 sshd[150]: Accepted password for demo from 192.0.2.16 port 4242 ssh2\n2026-03-01T10:06:00Z edge-01 sshd[160]: Accepted password for demo from 192.0.2.17 port 4242 ssh2\n2026-03-01T10:08:00Z edge-01 systemd: service ready\n";
+const $=id=>document.getElementById(id);
+let en=(new URLSearchParams(location.search).get('lang')||navigator.language).startsWith('en');
+const t=(es,eng)=>en?eng:es;
+const translations=[...document.querySelectorAll('[data-en]')].map(e=>[e,e.textContent]);
+let data=null,raw=null,sample=false,page=0,total=0,sequence=0,error='';
+function add(parent,tag,text=''){
+ const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;
+}
+function reset(){
+ page=0;$('search').value='';$('filter').value='all';
+}
+function clear(){
+ sequence++;raw=data=null;error='';sample=false;reset();
+ $('file').value='';$('private').checked=true;
+ $('threshold').value=5;$('window').value=300;
+ render();
+}
+function render(){
+ $('rows').replaceChildren();$('cards').replaceChildren();$('report').hidden=!data;
+ $('status').className=error?'error':'';
+ const errors={
+  size:t('Límite de 5 MiB o 50 000 líneas. Prueba con un fragmento.','Limit of 5 MiB or 50,000 lines. Try a smaller extract.'),
+  read:t('No se pudo leer el archivo como UTF-8.','Unable to read this file as UTF-8.'),
+  limits:t('Introduce entre 1 y 1000 fallos y entre 1 y 86 400 segundos enteros.','Enter 1–1,000 failures and 1–86,400 whole seconds.')
+ };
+ $('status').textContent=errors[error]||'';
+ if(!data)return;
+ const d=data;
+ $('status').textContent=(sample?t('Ejemplo ficticio','Synthetic sample'):t('Archivo local','Local file'))+' · '+
+ d.threshold+t(' fallos en ',' failures in ')+d.window+' s · '+(d.redacted?t('Identificadores ocultos','Identifiers hidden'):t('Identificadores visibles','Identifiers visible'));
+ for(const [name,n] of [[t('Fuentes con alerta','Flagged sources'),d.rows.filter(r=>r.first).length],[t('Fallos','Failures'),d.failed],[t('Accesos','Logins'),d.accepted],[t('Líneas omitidas','Skipped lines'),d.skipped]]){
+  add(add($('cards'),'article',name),'b',n);
+ }
+ const query=$('search').value.trim().toLowerCase(),mode=$('filter').value;
+ const matches=d.rows.filter(r=>(r.ip+' '+r.host).toLowerCase().includes(query)&&
+ (mode==='all'||(mode==='alerts'?r.first:r.follow)));
+ $('count').textContent=matches.length+t(' fuentes',' sources');
+ total=Math.ceil(matches.length/30);
+ $('paging').hidden=total<2;$('prev').disabled=!page;$('next').disabled=page+1>=total;
+ $('page').textContent=(page+1)+' / '+total;
+ if(!matches.length)add($('rows'),'p',d.rows.length?t('No hay coincidencias.','No matches.'):
+  t('No se reconoció ningún evento. Revisa el formato y la zona horaria.','No supported events. Check format and timezone.'));
+ for(const r of matches.slice(page*30,page*30+30)){
+  const box=add($('rows'),'details'),line=add(box,'summary');
+  add(line,'code',r.ip);add(line,'span',r.host);add(line,'span',t('Pico ','Peak ')+r.peak);
+  add(line,'em',r.follow?t('Acceso tras fallos','Login after failures'):r.first?t('Fallos repetidos','Repeated failures'):t('Bajo el umbral','Below threshold')).className=r.follow?'high':r.first?'warn':'';
+  add(box,'p',r.count+t(' eventos. Pico = máximo de fallos en el intervalo.',' events. Peak = most failures within the window.'));
+  for(const [key,title] of [['first',t('Primera alerta','First alert')],['follow',t('Acceso','Login')]]){
+   const ev=r[key];
+   if(ev)add(box,'p',title+(ev.user?' · '+ev.user:'')+' · '+ev.time+t(' · Línea ',' · Line ')+ev.line+
+    t(' · Fallos en líneas ',' · Failures on lines ')+ev.evidence.slice(0,40).join(', ')+(ev.evidence.length>40?' … (JSON)':''));
+  }
+ }
+}
+function calculate(){
+ if(raw===null)return;
+ reset();data=null;error='';
+ try{data=analyze(raw,$('threshold').valueAsNumber,$('window').valueAsNumber,$('private').checked)}
+ catch(e){error=e.message==='size'?'size':'limits'}
+ render();
+}
+async function load(file){
+ if(!file)return;
+ const token=++sequence;
+ raw=data=null;sample=false;error='';reset();$('private').checked=true;render();
+ if(file.size>5242880){error='size';render();return}
+ try{
+  const bytes=await file.arrayBuffer();
+  if(token!==sequence)return;
+  raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  calculate();
+ }catch{if(token===sequence){error='read';render()}}
+}
+function language(){
+ document.documentElement.lang=en?'en':'es';
+ for(const [e,es] of translations)e.textContent=t(es,e.dataset.en);
+ $('lang').textContent=t('English','Español');$('search').placeholder=t('IP o equipo','IP or host');render();
+}
+$('open').onclick=()=>$('file').click();
+$('file').onchange=()=>{load($('file').files[0]);$('file').value=''};
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};
+$('drop').ondragleave=()=>$('drop').classList.remove('over');
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');load(e.dataTransfer.files[0])};
+$('sample').onclick=()=>{clear();sample=true;raw=example;calculate()};
+$('clear').onclick=clear;$('apply').onclick=calculate;$('private').onchange=calculate;
+$('threshold').onchange=$('window').onchange=calculate;
+$('lang').onclick=()=>{en=!en;language()};
+$('search').oninput=$('filter').onchange=()=>{page=0;render()};
+$('next').onclick=()=>{page++;render()};$('prev').onclick=()=>{page--;render()};
+$('json').onclick=()=>{
+ if(!data)return;
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ a.download=data.redacted?'SecureLens-redacted.json':'SecureLens.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+};
+let closed=[];
+window.onbeforeprint=()=>{closed=[...$('rows').querySelectorAll('details:not([open])')];closed.forEach(e=>e.open=true)};
+window.onafterprint=()=>closed.forEach(e=>e.open=false);
+$('pdf').onclick=()=>window.print();
+language();
+</script></html>

@@ -32,7 +32,8 @@ aside p{font-size:14px;margin:8px 0 16px}#choices button{width:100%;margin:4px 0
 <small data-es="ANÁLISIS LOCAL · CÓDIGO ABIERTO">OFFLINE ANALYSIS · OPEN SOURCE</small>
 <h1 data-es="¿Qué acceso investigarías primero?">Which login would you investigate first?</h1>
 <p data-es="Analiza registros de OpenSSH y Windows en tu equipo. Localiza los intentos fallidos, comprueba qué ocurrió después y exporta un informe.">Review OpenSSH and Windows logs on your computer. Trace failed attempts, check what happened next and export a report.</p>
-<a class="primary" href="demo.html?v=0.2.1" data-es="Explorar la demo →">Explore the demo →</a>
+<a class="primary" id="local" href="analyze.html" data-es="Analizar archivo →">Analyze a file →</a>
+<a style="margin-right:15px" href="demo.html?v=0.2.1" data-es="Explorar la demo →">Explore the demo →</a>
 <a href="https://github.com/sacris21/SecureLens/releases/latest" data-es="Descargar">Download</a>
 </div>
 <aside id="challenge">
@@ -67,6 +68,7 @@ const options=[...document.querySelectorAll('#choices button')];
 const labels=[...document.querySelectorAll('[data-es]')].map(el=>[el,el.textContent]);
 function draw(){
  document.documentElement.lang=es?'es':'en';
+ id('local').href='analyze.html?lang='+(es?'es':'en');
  document.title=es?'SecureLens · Reto de registros SSH en un minuto':'SecureLens · The one-minute SSH log challenge';
  labels.forEach(([el,en])=>el.textContent=es?el.dataset.es:en);
  id('lang').textContent=es?'English':'Español';
