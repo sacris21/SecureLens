@@ -37,6 +37,13 @@ Open **docs/analyze.html** offline or use the links above. Choose a UTF-8 file o
 
 The browser accepts ISO 8601 timestamps with T and an explicit zone for OpenSSH, and Windows JSONL as described below. It skips unsupported lines, lines longer than 16,384 characters and fields over 512 characters. Use the Python version for classic syslog or files over 5 MiB or 50,000 lines. Time and line numbers remain in redacted reports.
 
+**Shared IPs / IP compartida.** Open a login after failures to see how many failures in the active window used the exact same username (case-sensitive). A dash means an unknown login name. A match alone cannot identify a person. The count stays in the browser.
+
+Abre un acceso tras fallos para ver cuántos fallos del intervalo coinciden exactamente con el nombre de usuario, incluidas las mayúsculas. Una IP puede ser compartida. Si el usuario de acceso es `-`, se muestra como desconocido. Si se omiten líneas, despliega la cobertura para ver los motivos y hasta diez números de línea por motivo, sin mostrar su contenido.
+
+**Analysis coverage / Cobertura del análisis.** When lines are skipped, expand the coverage panel to see the recognized proportion, counts grouped by reason and up to ten original line numbers per reason. This helps distinguish unrelated events from unreadable timestamps, invalid JSON or addresses, and input limits. A quiet report with low coverage does not establish that a system is safe. The panel is local and contains no raw log text or identifiers; existing JSON and CSV export formats remain unchanged.
+
+
 ## Desktop · 0.2.1
 
 **Report fix.** A chart selection now matches exactly one host and IP. Earlier reports could include similarly named sources in the printed results. Regenerate existing HTML reports with 0.2.1 to apply the fix. Selecting the same bar again clears the selection.
@@ -117,7 +124,7 @@ Processing holds events in memory. Start with a small log extract. The HTML repo
 
 ## Development
 
-Run `python3 -m unittest -v` and `node --test report.test.cjs` from the project directory. Node.js is only needed to test the HTML interface. GitHub Actions is configured for Python 3.11 and 3.13 on Linux, Windows and macOS. For parser changes, include a synthetic input and the expected result. If the template changes, regenerate the example with `python3 securelens.py -o new-demo.html`, inspect it and replace docs/demo.html.
+Run `python3 -m unittest -v` and `node --test report.test.cjs browser.test.cjs` from the project directory. Node.js is only needed to test the HTML interface. GitHub Actions is configured for Python 3.11 and 3.13 on Linux, Windows and macOS. For parser changes, include a synthetic input and the expected result. If the template changes, regenerate the example with `python3 securelens.py -o new-demo.html`, inspect it and replace docs/demo.html.
 
 Please keep real logs and personal information out of issues and pull requests.
 

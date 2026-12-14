@@ -105,3 +105,68 @@ test('comparison respects inclusive Windows boundaries',()=>{
  assert.equal(context.compareWindows(win,r,62)[1].followed,1);
  assert.equal(context.compareWindows(win,r,61)[1].followed,0);
 });
+test('coverage categorizes skipped lines without including raw data',()=>{
+ const first=sample.split('\n')[0];
+ const records=[first,'','secret unrelated message','{oops','{}',
+  '{"EventID":4625}',first.replace('03-01','13-40'),
+  first.replace('192.0.2.11','999.0.0.0'),'z'.repeat(16385)];
+ const diagnostics=new Map();
+ const result=context.analyze(records.join('\n'),5,300,true,new Map(),diagnostics);
+ assert.deepEqual([result.failed,result.accepted,result.skipped],[1,0,8]);
+ const d=JSON.parse(JSON.stringify(Object.fromEntries(diagnostics)));
+ assert.deepEqual(d,{
+  blank:{count:1,lines:[2]},unsupported:{count:2,lines:[3,5]},
+  json:{count:1,lines:[4]},fields:{count:1,lines:[6]},
+  timestamp:{count:1,lines:[7]},address:{count:1,lines:[8]},
+  length:{count:1,lines:[9]}
+ });
+ assert.doesNotMatch(JSON.stringify(d),/secret|999\.0|edge-|demo/);
+ assert.equal(JSON.stringify(result),JSON.stringify(run(records.join('\n'),5,300,true)));
+});
+test('coverage samples at most ten lines per reason and resets across analysis',()=>{
+ const diagnostics=new Map();
+ const result=context.analyze('unsupported\n'.repeat(23),5,300,true,undefined,diagnostics);
+ assert.equal(result.skipped,23);
+ assert.equal(diagnostics.get('unsupported').count,23);
+ assert.deepEqual(Array.from(diagnostics.get('unsupported').lines),[1,2,3,4,5,6,7,8,9,10]);
+ context.analyze(sample,5,300,true,undefined,diagnostics);
+ assert.equal(diagnostics.get('unsupported').count,1);
+ context.analyze(win,2,300,true,undefined,diagnostics);
+ assert.equal(diagnostics.size,0);
+});
+test('coverage never rounds incomplete input to full or tiny fractions to zero',()=>{
+ for(const [n,d,label] of [[0,0,'0'],[0,8,'0'],[1,50000,'<1'],[49999,50000,'<100'],[26,27,'96'],[5,5,'100']])
+  assert.equal(context.coveragePercent(n,d),label);
+});
+test('shared IP counts only exact matches in the login window and clears old state',()=>{
+ const counts=new Map(), times=new Map();
+ const inspect=(input,n,w)=>context.analyze(input,n,w,true,times,new Map(),counts);
+ const mixed=sample.replace('demo','Demo');
+ const result=inspect(mixed,5,300);
+ assert.equal(counts.get(8),6);
+ assert.equal(JSON.stringify(result),JSON.stringify(run(mixed,5,300,true)));
+ inspect(sample,2,12);
+ assert.equal(counts.get(8),2);
+ inspect(win.replaceAll('learner','-'),2,62);
+ assert.equal(counts.size,0);
+ assert.equal(times.size,3);
+ inspect(win.replace('"learner"','"other"'),2,62);
+ assert.equal(counts.get(3),1);
+ inspect(win.trim().split('\n').map((line,i)=>i===2?line.replace('learner','other'):line).join('\n'),2,62);
+ assert.equal(counts.get(3),0);
+});
+test('1000 malformed records interleaved with valid SSH events remain private',()=>{
+ const good=sample.split('\n')[0];
+ const lines=[];
+ for(let i=0;i<1000;i++){
+  const secret='private-marker-'+i;
+  lines.push(['{"broken":"'+secret,secret+' <b>text</b>',good.replace('edge-01',secret).replace('03-01','02-30'),
+   JSON.stringify({EventID:4625,Computer:secret,TargetUserName:[]}),good.replace('demo',secret).replace('192.0.2.11','999.1.1.1')][i%5]);
+  if(i%10===0)lines.push(good);
+ }
+ const reasons=new Map();
+ const r=context.analyze(lines.join('\r\n'),5,300,true,new Map(),reasons);
+ assert.deepEqual([r.skipped,r.failed,reasons.size],[1000,100,5]);
+ for(const info of reasons.values())assert.deepEqual([info.count,info.lines.length],[200,10]);
+ assert.doesNotMatch(JSON.stringify([r,...reasons]),/private-marker|edge-01|192\.0\.2\.11/);
+});
