@@ -50,6 +50,13 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 .trail li.ok::before{background:#75ebd2}.trail li.ok{color:#75ebd2}
 .trail time{overflow-wrap:anywhere}.trail b{margin-left:auto}
 @media print{.trail li{font-size:10px}}
+#lab{background:#102438;border:1px solid #33506a;border-radius:14px;padding:18px;margin:18px 0}
+#lab h2{margin-right:auto}#lab p{margin:8px 0}
+#comparison table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#comparison th,#comparison td{text-align:right;padding:8px 4px;border-bottom:1px solid #34516a}
+#comparison th:first-child{text-align:left;font-weight:500;overflow-wrap:anywhere}
+#comparison td:last-child{color:#75ebd2}
+@media print{#lab{display:none}}
 </style>
 <header><a href="./"><b>◈ SecureLens</b></a><small data-en="LOCAL ANALYSIS">ANÁLISIS LOCAL</small><button id="lang">English</button></header>
 <main>
@@ -75,6 +82,15 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <p id="status" role="status"></p>
 <div id="report" hidden>
 <div id="cards"></div>
+<section id="lab">
+<div class="flex">
+<h2 data-en="Compare time windows">Comparar intervalos</h2>
+<label><span data-en="Alternative (s)">Alternativo (s)</span> <input type="number" id="alt" min="1" max="86400" value="24"></label>
+<button id="compare" data-en="Compare">Comparar</button>
+</div>
+<p data-en="Same file and failure threshold, all sources. Your report and exports stay unchanged.">Mismo archivo y umbral de fallos, con todos los orígenes. El informe y las exportaciones se mantienen.</p>
+<div id="comparison" role="status"></div>
+</section>
 <section id="insights">
 <div class="flex"><h2 data-en="Peak failures by source">Pico de fallos por origen</h2>
 <button class="push" id="reset" data-en="Reset filters">Quitar filtros</button></div>
@@ -188,6 +204,16 @@ function analyze(text,threshold,seconds,hide,times){
  rows.sort((a,b)=>Number(!!b.follow)-Number(!!a.follow)||b.peak-a.peak);
  return {threshold,window:seconds,redacted:hide,failed,accepted,skipped,rows};
 }
+function compareWindows(text,current,seconds){
+ if(seconds===current.window)throw Error('same');
+ const alternative=analyze(text,current.threshold,seconds,true);
+ return [current,alternative].map(d=>({
+  seconds:d.window,
+  flagged:d.rows.filter(r=>r.first).length,
+  followed:d.rows.filter(r=>r.follow).length,
+  peak:d.rows.reduce((max,r)=>Math.max(max,r.peak),0)
+ }));
+}
 function chartRows(rows){
  return [...rows].sort((a,b)=>b.peak-a.peak).slice(0,8);
 }
@@ -215,17 +241,43 @@ function add(parent,tag,text=''){
 const times=new Map();
 let selected=null,filtered=[];
 $('offline').hidden=location.protocol==='file:';
+let comparison=null;
+function drawComparison(){
+ const target=$('comparison');target.replaceChildren();
+ if(!comparison)return;
+ if(typeof comparison==='string'){
+  add(target,'p',comparison==='same'?t('Elige un intervalo distinto.','Choose a different window.'):t('Usa de 1 a 86 400 segundos enteros.','Enter 1 to 86,400 whole seconds.'));return;
+ }
+ const [a,b]=comparison,table=add(target,'table'),head=add(table,'tr');
+ for(const name of [t('Todos los orígenes','All sources'),a.seconds+' s',b.seconds+' s'])add(head,'th',name).scope='col';
+ for(const [key,title] of [['peak',t('Mayor pico de fallos','Highest failure peak')],['flagged',t('Orígenes con alerta','Flagged sources')],['followed',t('Orígenes con acceso tras fallos','Sources with login after failures')]]){
+  const tr=add(table,'tr');add(tr,'th',title).scope='row';add(tr,'td',a[key]);add(tr,'td',b[key]);
+ }
+ const delta=b.followed-a.followed;
+ add(target,'p',delta?t('Cambio en orígenes con acceso tras fallos','Change in sources with login after failures')+' · '+(delta>0?'+':'')+delta:t('Se mantiene el número de orígenes con acceso tras fallos.','The count of sources with a login after failures stays the same.'));
+ if(sample&&raw===example&&data.threshold===5&&[a.seconds,b.seconds].sort((x,y)=>x-y).join(',')==='24,300'){
+  add(target,'p',t('En el segundo 42 solo quedan cuatro fallos dentro de los últimos 24 segundos (18, 24, 30 y 36). El acceso sigue en la línea 8.','At second 42 only four failures fall within the last 24 seconds (18, 24, 30 and 36). The login remains on line 8.'));
+ }
+}
+function compareNow(){
+ if(!data)return;
+ try{comparison=compareWindows(raw,data,$('alt').valueAsNumber)}catch(e){comparison=e.message}
+ drawComparison();
+}
+$('compare').onclick=compareNow;
+$('alt').oninput=()=>{comparison=null;drawComparison()};
 function reset(){
  selected=null;
  page=0;$('search').value='';$('filter').value='all';
 }
 function clear(){
- sequence++;times.clear();raw=data=null;error='';sample=false;reset();
+ sequence++;comparison=null;times.clear();raw=data=null;error='';sample=false;reset();
  $('file').value='';$('private').checked=true;
- $('threshold').value=5;$('window').value=300;
+ $('alt').value=24;$('threshold').value=5;$('window').value=300;
  render();
 }
 function render(){
+ drawComparison();
  filtered=[];$('bars').replaceChildren();$('guide').textContent='';
  $('rows').replaceChildren();$('cards').replaceChildren();$('report').hidden=!data;
  $('status').className=error?'error':'';
@@ -237,6 +289,7 @@ function render(){
  $('status').textContent=errors[error]||'';
  if(!data)return;
  const d=data;
+ $('lab').hidden=!d.rows.length;
  $('status').textContent=(sample?t('Ejemplo ficticio','Synthetic sample'):t('Archivo local','Local file'))+' · '+
  d.threshold+t(' fallos en ',' failures in ')+d.window+' s · '+(d.redacted?t('Identificadores ocultos','Identifiers hidden'):t('Identificadores visibles','Identifiers visible'));
  for(const [name,n] of [[t('Fuentes con alerta','Flagged sources'),d.rows.filter(r=>r.first).length],[t('Fallos','Failures'),d.failed],[t('Accesos','Logins'),d.accepted],[t('Líneas omitidas','Skipped lines'),d.skipped]]){
@@ -301,7 +354,7 @@ function render(){
 }
 function calculate(){
  if(raw===null)return;
- times.clear();reset();data=null;error='';
+ comparison=null;times.clear();reset();data=null;error='';
  try{data=analyze(raw,$('threshold').valueAsNumber,$('window').valueAsNumber,$('private').checked,times)}
  catch(e){error=e.message==='size'?'size':'limits'}
  render();
@@ -309,7 +362,7 @@ function calculate(){
 async function load(file){
  if(!file)return;
  const token=++sequence;
- times.clear();raw=data=null;sample=false;error='';reset();$('private').checked=true;render();
+ comparison=null;times.clear();raw=data=null;sample=false;error='';reset();$('private').checked=true;render();
  if(file.size>5242880){error='size';render();return}
  try{
   const bytes=await file.arrayBuffer();
@@ -360,7 +413,11 @@ language();
 const demo=new URLSearchParams(location.search).get('sample');
 if(demo==='ssh'||demo==='windows'){
  $(demo==='ssh'?'sample':'win').click();
+ if(demo==='ssh'&&new URLSearchParams(location.search).get('compare')==='24'){
+  compareNow();$('lab').scrollIntoView({block:'center'});
+ }else{
  const first=$('rows').querySelector('details');
  if(first){first.open=true;first.scrollIntoView({block:'center'})}
+ }
 }
 </script></html>
