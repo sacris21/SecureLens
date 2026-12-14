@@ -24,14 +24,14 @@ test('Windows and mapped IPv6',()=>{
  assert.deepEqual(r.rows[0].follow.evidence,[1,2]);
 });
 test('invalid addresses, dates and empty files',()=>{
- const s=sample.split('\n')[0];
+ const s=sample.split(/\r?\n/)[0];
  assert.equal(run([s.replace('192.0.2.11','999.0.0.0'),s.replace('03-01','02-30'),'{}','{'].join('\n')).skipped,4);
  assert.equal(run('').rows.length,0);
  assert.throws(()=>run('x\n'.repeat(50001)),/size/);
  assert.throws(()=>run('',0),/limits/);
 });
 test('inclusive window and submillisecond precision',()=>{
- const s=sample.split('\n')[0];
+ const s=sample.split(/\r?\n/)[0];
  const later=s.replace('10:00:00Z','11:05:00.000000+01:00');
  assert.equal(run(later+'\n'+s,2).rows[0].peak,2);
  assert.equal(run(later.replace('000000','000001')+'\n'+s,2).rows[0].peak,1);
@@ -80,7 +80,7 @@ test('timeline follows event times without retaining identities',()=>{
 });
 test('timeline avoids duplicate triggers and bounds long lists',()=>{
  const times=new Map();
- const lines=Array(15).fill(sample.split('\n')[0]).join('\n');
+ const lines=Array(15).fill(sample.split(/\r?\n/)[0]).join('\n');
  const d=context.analyze(lines,15,300,true,times);
  const trail=context.timeline(d.rows[0],times);
  assert.equal(trail.length,11);
@@ -106,7 +106,7 @@ test('comparison respects inclusive Windows boundaries',()=>{
  assert.equal(context.compareWindows(win,r,61)[1].followed,0);
 });
 test('coverage categorizes skipped lines without including raw data',()=>{
- const first=sample.split('\n')[0];
+ const first=sample.split(/\r?\n/)[0];
  const records=[first,'','secret unrelated message','{oops','{}',
   '{"EventID":4625}',first.replace('03-01','13-40'),
   first.replace('192.0.2.11','999.0.0.0'),'z'.repeat(16385)];
@@ -156,7 +156,7 @@ test('shared IP counts only exact matches in the login window and clears old sta
  assert.equal(counts.get(3),0);
 });
 test('1000 malformed records interleaved with valid SSH events remain private',()=>{
- const good=sample.split('\n')[0];
+ const good=sample.split(/\r?\n/)[0];
  const lines=[];
  for(let i=0;i<1000;i++){
   const secret='private-marker-'+i;
@@ -165,8 +165,10 @@ test('1000 malformed records interleaved with valid SSH events remain private',(
   if(i%10===0)lines.push(good);
  }
  const reasons=new Map();
- const r=context.analyze(lines.join('\r\n'),5,300,true,new Map(),reasons);
- assert.deepEqual([r.skipped,r.failed,reasons.size],[1000,100,5]);
- for(const info of reasons.values())assert.deepEqual([info.count,info.lines.length],[200,10]);
- assert.doesNotMatch(JSON.stringify([r,...reasons]),/private-marker|edge-01|192\.0\.2\.11/);
+ for(const separator of ['\n','\r\n','\r']){
+  const r=context.analyze(lines.join(separator),5,300,true,new Map(),reasons);
+  assert.deepEqual([r.skipped,r.failed,reasons.size],[1000,100,5]);
+  for(const info of reasons.values())assert.deepEqual([info.count,info.lines.length],[200,10]);
+  assert.doesNotMatch(JSON.stringify([r,...reasons]),/private-marker|edge-01|192\.0\.2\.11/);
+ }
 });
