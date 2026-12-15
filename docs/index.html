@@ -37,8 +37,9 @@ aside p{font-size:14px;margin:8px 0 16px}#choices button{width:100%;margin:4px 0
 <h1 data-es="¿Qué acceso investigarías primero?">Which login would you investigate first?</h1>
 <p data-es="Analiza registros de OpenSSH y Windows en tu equipo. Localiza los intentos fallidos, comprueba qué ocurrió después y exporta un informe.">Review OpenSSH and Windows logs on your computer. Trace failed attempts, check what happened next and export a report.</p>
 <a class="primary" id="local" href="analyze.html" data-es="Analizar archivo →">Analyze a file →</a>
-<a style="margin-right:15px" href="demo.html?v=0.2.1" data-es="Explorar la demo →">Explore the demo →</a>
+<a style="margin-right:15px" id="large" href="analyze.html?sample=large" data-es="Probar 10.000 eventos →">Try 10,000 events →</a>
 <a href="https://github.com/sacris21/SecureLens/releases/latest" data-es="Descargas de escritorio">Desktop downloads</a>
+<p data-es="macOS para Apple Silicon (sin notarización). Linux para Debian 12 o Ubuntu 24.04 y posteriores con Python 3.11+ y Tk. Si el sistema bloquea la instalación, usa el analizador web sin desactivar las protecciones.">macOS for Apple Silicon (not notarized). Linux for Debian 12+ or Ubuntu 24.04+ with Python 3.11+ and Tk. If installation is blocked, use the web analyzer and keep system protections enabled.</p>
 </div>
 <aside id="challenge">
 <small data-es="RETO DE 1 MINUTO · DATOS FICTICIOS">1-MINUTE CHALLENGE · SYNTHETIC DATA</small>
@@ -76,6 +77,7 @@ function draw(){
  id('replay').hidden=selected!==1;
  id('labLink').href='analyze.html?sample=ssh&compare=24&lang='+(es?'es':'en');
  id('trace').href='analyze.html?sample=ssh&lang='+(es?'es':'en');
+ id('large').href='analyze.html?sample=large&lang='+(es?'es':'en');
  id('local').href='analyze.html?lang='+(es?'es':'en');
  document.title=es?'SecureLens · Reto de registros SSH en un minuto':'SecureLens · The one-minute SSH log challenge';
  labels.forEach(([el,en])=>el.textContent=es?el.dataset.es:en);
