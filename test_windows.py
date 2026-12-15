@@ -65,3 +65,19 @@ class WindowsTests(unittest.TestCase):
         version = next(line.split("=")[1] for line in (ROOT / "installer.iss").read_text().splitlines()
                        if line.startswith("AppVersion="))
         self.assertIn("SecureLens  ·  " + version, (ROOT / "desktop.py").read_text(encoding="utf8"))
+
+    def test_import_encodings(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from securelens import read_log
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "input.log"
+            sample = "\r\n".join(self.lines).replace("learner", "Señora🔒")
+            for codec in ("utf-8", "utf-8-sig", "utf-16-le", "utf-16-be"):
+                prefix = "\ufeff" if codec.startswith("utf-16") else ""
+                path.write_bytes((prefix + sample).encode(codec))
+                self.assertEqual(analyze(read_log(path), 2), analyze(sample.splitlines(), 2))
+            for bad in (b"", b" \n", b"a\0b", b"\xff\xfeX", b"\xc3", sample.encode('utf-16-le')):
+                path.write_bytes(bad)
+                with self.assertRaises(ValueError):
+                    analyze(read_log(path))

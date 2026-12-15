@@ -22,6 +22,25 @@ MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 CLASSIC = re.compile(r"^([A-Z][a-z]{2}) +(\d{1,2}) (\d{2}:\d{2}:\d{2}) (.*)$")
 
 
+def read_log(path):
+    """Stream local text, never silently merge identities with replacement characters."""
+    import io
+    with Path(path).open("rb") as source:
+        encoding = "utf-16" if source.peek(2)[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+        nonempty = False
+        with io.TextIOWrapper(source, encoding=encoding) as stream:
+            try:
+                for line in stream:
+                    if "\0" in line:
+                        raise ValueError("Null characters found. Export text as UTF-8 or UTF-16 with BOM.")
+                    nonempty = nonempty or bool(line.strip())
+                    yield line
+            except UnicodeDecodeError:
+                raise ValueError("Invalid text. Use UTF-8 or UTF-16 with BOM.") from None
+        if not nonempty:
+            raise ValueError("Empty file. Choose a log containing events.")
+
+
 def normalize(line, year, offset):
     """Supply the missing year and UTC offset only for traditional syslog."""
     match = CLASSIC.match(line)
@@ -204,8 +223,7 @@ def main():
     if min(args.threshold, args.window) < 1 or (args.json and args.open):
         parser.error("Use positive limits and only open HTML")
     try:
-        with args.log.open(encoding="utf-8-sig", errors="replace") as stream:
-            result = analyze(stream, args.threshold, args.window,
+        result = analyze(read_log(args.log), args.threshold, args.window,
                              year=args.year, offset=args.offset)
         if args.redact:
             redact(result)

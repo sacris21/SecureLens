@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const {execFileSync} = require('node:child_process');
 const html = fs.readFileSync('docs/analyze.html','utf8');
 const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(match=>match[1]);
-const context = vm.createContext({URL});
+const context = vm.createContext({URL,TextDecoder});
 new vm.Script(scripts[1]);
 vm.runInContext(scripts[0], context);
 const run = (text,n=5,w=300,hide=false)=>JSON.parse(JSON.stringify(context.analyze(text,n,w,hide)));
@@ -171,4 +171,64 @@ test('1000 malformed records interleaved with valid SSH events remain private',(
   for(const info of reasons.values())assert.deepEqual([info.count,info.lines.length],[200,10]);
   assert.doesNotMatch(JSON.stringify([r,...reasons]),/private-marker|edge-01|192\.0\.2\.11/);
  }
+});
+
+test('UTF-8 and BOM-marked UTF-16 preserve Windows evidence and privacy',()=>{
+ const input=win.replaceAll('learner','Señora🔒').replace(/\r?\n/g,'\r\n');
+ const le=Buffer.from('\uFEFF'+input,'utf16le');
+ for(const bytes of [Buffer.from(input),Buffer.from('\uFEFF'+input),le,Buffer.from(le).swap16()]){
+  const decoded=context.decodeLog(bytes);
+  assert.equal(decoded,input);
+  const report=run(decoded,2,300,true);
+  assert.deepEqual(report,run(win,2,300,true));
+  assert.equal(report.rows[0].follow.line,3);
+  assert.doesNotMatch(JSON.stringify(report),/Señora/);
+ }
+});
+test('reject empty, binary, unmarked UTF-16 and truncated input',()=>{
+ for(const data of [Buffer.alloc(0),Buffer.from(' \r\n'),Buffer.from([255,254]),Buffer.from([239,187,191])])
+  assert.throws(()=>context.decodeLog(data),/empty/);
+ for(const data of [Buffer.from('log\0entry'),Buffer.from(win,'utf16le'),Buffer.from([255,254,0,0])])
+  assert.throws(()=>context.decodeLog(data),/binary/);
+ for(const bytes of [[0xc3],[255,254,65],[254,255,216,0]])
+  assert.throws(()=>context.decodeLog(Uint8Array.from(bytes)),TypeError);
+});
+test('failed imports clear previous results and late reads cannot restore them',async()=>{
+ const controls=new Map();
+ function element(){
+  return {children:[],style:{},value:'',append(child){this.children.push(child)},
+   replaceChildren(){this.children=[]},setAttribute(){}};
+ }
+ function get(id){
+  if(!controls.has(id))controls.set(id,element());
+  return controls.get(id);
+ }
+ get('threshold').valueAsNumber=2;
+ get('window').valueAsNumber=300;
+ const ui=vm.createContext({URL,URLSearchParams,TextDecoder,window:{},
+  location:{search:'?lang=es',protocol:'file:'},
+  document:{getElementById:get,createElement:element,querySelectorAll:()=>[],documentElement:{}}});
+ vm.runInContext(scripts.join('\n'),ui);
+ const file=bytes=>({size:bytes.length,arrayBuffer:async()=>bytes});
+ for(const bad of [Buffer.alloc(0),Buffer.from('abc\0'),Buffer.from([255,254,1])]){
+  await ui.load(file(Buffer.from('\uFEFF'+win,'utf16le')));
+  assert.equal(get('report').hidden,false);
+  assert.equal(get('rows').children.length,1);
+  get('private').checked=false;
+  get('private').onchange();
+  assert.match(JSON.stringify(get('rows')),/learner/);
+  await ui.load(file(bad));
+  assert.equal(get('status').className,'error');
+  assert.equal(get('report').hidden,true);
+  assert.equal(get('private').checked,true);
+  assert.equal(get('rows').children.length,0);
+  assert.equal(vm.runInContext('raw===null && data===null && !filtered.length',ui),true);
+ }
+ let finish;
+ const pending=ui.load({size:win.length,arrayBuffer:()=>new Promise(resolve=>{finish=resolve})});
+ get('clear').onclick();
+ finish(Buffer.from(win));
+ await pending;
+ assert.equal(get('report').hidden,true);
+ assert.equal(get('status').textContent,'');
 });

@@ -4,7 +4,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import webbrowser
 
-from securelens import Diagnostics, SAMPLE, analyze, redact, render
+from securelens import read_log, Diagnostics, SAMPLE, analyze, redact, render
 
 BG, PANEL, FG, MUTED, ACCENT = "#0b1626", "#162940", "#f0f7ff", "#b2c7dc", "#6aead1"
 
@@ -12,7 +12,7 @@ BG, PANEL, FG, MUTED, ACCENT = "#0b1626", "#162940", "#f0f7ff", "#b2c7dc", "#6ae
 class Desktop:
     def __init__(self, root):
         self.root = root
-        root.title("SecureLens  ·  0.2.2")
+        root.title("SecureLens  ·  0.3.0")
         root.geometry("1000x720")
         root.minsize(800, 620)
         root.configure(bg=BG)
@@ -48,6 +48,8 @@ class Desktop:
         self.query.trace_add("write", self.filter_rows)
         self.button(toolbar, "HTML / PDF", lambda: self.export(False))
         self.button(toolbar, "JSON", lambda: self.export(True))
+        self.button(toolbar, "Clear", self.clear)
+        root.bind("<Control-l>", self.clear)
         self.info = tk.Label(root, text="", bg=PANEL, fg=FG, justify="left",
                              anchor="w", padx=15, pady=10, wraplength=745)
         self.info.pack(side="bottom", fill="x", padx=22, pady=16)
@@ -95,6 +97,7 @@ class Desktop:
             self.load(path)
 
     def load(self, path):
+        self.private.set(True)
         self.path = path
         self.refresh()
 
@@ -102,15 +105,22 @@ class Desktop:
         if self.result is not None:
             messagebox.showinfo("Analysis coverage", self.diagnostics.details(self.result))
 
+    def clear(self, *_):
+        self.path = None
+        self.private.set(True)
+        self.refresh()
+
     def refresh(self):
         self.diagnostics = Diagnostics()
         self.result = None
         self.stats.config(text="")
         self.query.set("")
+        if self.path is None:
+            self.info.config(text="Cleared. Open a log or try Example.")
+            return
         try:
             year = int(self.year.get()) if self.year.get() else None
-            with open(self.path, encoding="utf-8-sig", errors="replace") as stream:
-                report = analyze(stream, int(self.threshold.get()), int(self.window.get()),
+            report = analyze(read_log(self.path), int(self.threshold.get()), int(self.window.get()),
                                  diagnostics=self.diagnostics, year=year, offset=self.offset.get() or None)
             self.result = redact(report) if self.private.get() else report
         except (ValueError, OSError) as exc:

@@ -33,7 +33,7 @@ Expand a flagged source to see the events leading to the first qualifying login 
 **Guía rápida en español** — pulsa *Descargar la aplicación sin conexión* y abre el HTML guardado. Prueba los ejemplos SSH y Windows. Selecciona una barra para revisar ese equipo y esa IP. El CSV incluye todas las filas filtradas, el JSON conserva el análisis completo y el PDF muestra la página actual. Comprueba los accesos con el responsable del sistema antes de interpretar una alerta como una intrusión.
 
 
-Open **docs/analyze.html** offline or use the links above. Choose a UTF-8 file or drag it into the panel. The page processes it in memory without uploading the log. Use Try sample to explore the included data. Identifiers are hidden by default for each new file. Clear drops the current results. The JSON export contains every source, including those outside the current filter. Printing includes the current page of up to 30 sources and overall totals.
+Open **docs/analyze.html** offline or use the links above. Choose a UTF-8 file or a UTF-16 file with a byte order mark (LE or BE), or drag it into the panel. The page processes it in memory without uploading the log. Use Try sample to explore the included data. Identifiers are hidden by default for each new file. Clear drops the current results. The JSON export contains every source, including those outside the current filter. Printing includes the current page of up to 30 sources and overall totals.
 
 The browser accepts ISO 8601 timestamps with T and an explicit zone for OpenSSH, and Windows JSONL as described below. It skips unsupported lines, lines longer than 16,384 characters and fields over 512 characters. Use the Python version for classic syslog or files over 5 MiB or 50,000 lines. Time and line numbers remain in redacted reports.
 
@@ -41,10 +41,20 @@ The browser accepts ISO 8601 timestamps with T and an explicit zone for OpenSSH,
 
 Abre un acceso tras fallos para ver cuántos fallos del intervalo coinciden exactamente con el nombre de usuario, incluidas las mayúsculas. Una IP puede ser compartida. Si el usuario de acceso es `-`, se muestra como desconocido. Si se omiten líneas, despliega la cobertura para ver los motivos y hasta diez números de línea por motivo, sin mostrar su contenido.
 
+**Windows files in the browser.** Try [windows.jsonl](windows.jsonl) with a threshold of 2 and a window of 300 seconds. Save a copy as UTF-16 with a BOM. Both copies should show two failures and a login on line 3. Empty files, malformed encodings and text containing null characters produce an error and clear the previous report. The 5 MiB limit applies to the original bytes. Desktop and CLI accept both encodings.
+
+**Archivos de Windows en el navegador.** Prueba [windows.jsonl](windows.jsonl) con 2 fallos y 300 segundos. Guarda una copia en UTF-16 con BOM. Ambas deben mostrar dos fallos y un acceso en la línea 3. Si el archivo está vacío, tiene errores de codificación o contiene caracteres nulos, se borra el informe anterior y aparece un aviso. El límite de 5 MiB se aplica al archivo original. Escritorio y terminal admiten ambas codificaciones.
+
 **Analysis coverage / Cobertura del análisis.** When lines are skipped, expand the coverage panel to see the recognized proportion, counts grouped by reason and up to ten original line numbers per reason. This helps distinguish unrelated events from unreadable timestamps, invalid JSON or addresses, and input limits. A quiet report with low coverage does not establish that a system is safe. The panel is local and contains no raw log text or identifiers; existing JSON and CSV export formats remain unchanged.
 
 
-## Desktop · 0.2.2
+## Desktop · 0.3.0
+
+**Linux** (Debian 12+, Ubuntu 24.04+ with Python 3.11+ and Tk). Build with `sh build-linux.sh` or download the verified .deb from Releases when available. Run `sudo apt install ./SecureLens-Linux-all.deb` in the download directory. Launch `securelens` or try `securelens-cli --redact --json`. Remove with `sudo apt remove securelens`.
+
+**Privacy.** Opening another file restores redaction. Clear (Ctrl+L) discards the active report, search and file selection. It does not erase source files or exported reports. UTF-8 and BOM-marked UTF-16 are supported for desktop, CLI and web. Invalid encodings now stop import instead of replacing unknown characters.
+
+**Privacidad.** Al abrir otro archivo se vuelven a ocultar los identificadores. Clear (Ctrl+L) descarta el informe activo, la búsqueda y la selección sin borrar archivos del disco. Se aceptan UTF-8 y UTF-16 con BOM.
 
 **Coverage** shows the fraction of recognized lines and the first ten line numbers per skip reason. Open **Example** to check 26 of 27 recognized lines. Select the first source to see seven exact username matches out of seven failures. Matching is case-sensitive and limited to the active time window. A shared IP cannot identify an individual. These diagnostics stay out of JSON and HTML exports.
 
@@ -101,7 +111,7 @@ Omit `-o` with `--json` to print the summary to standard output. Reports can inc
 
 ## Supported input
 
-Use UTF-8 text with one event per line and an ISO timestamp with a UTC offset or Z.
+Use UTF-8 or BOM-marked UTF-16 text with one event per line and an ISO timestamp with a UTC offset or Z.
 
 ```text
 2026-03-01T10:00:00Z edge-01 sshd[100]: Failed password for demo from 192.0.2.11 port 4242 ssh2
