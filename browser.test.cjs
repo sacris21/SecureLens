@@ -232,3 +232,14 @@ test('failed imports clear previous results and late reads cannot restore them',
  assert.equal(get('report').hidden,true);
  assert.equal(get('status').textContent,'');
 });
+
+test('large mixed sample has reproducible counts and hides identifiers',()=>{
+ const text=context.largeSample();
+ assert.equal(text.split('\n').length,10000);
+ const result=run(text,5,300,true);
+ assert.deepEqual([result.failed,result.accepted,result.skipped,result.rows.length],[9750,250,0,500]);
+ assert.equal(result.rows.filter(r=>r.follow).length,250);
+ assert.equal(result.rows.filter(r=>r.first).length,500);
+ assert.doesNotMatch(JSON.stringify(result),/192\.0\.2\.|lab-|demo\d/);
+ assert.equal(run(text,5,24).rows.filter(r=>r.first).length,0);
+});

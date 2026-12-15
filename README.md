@@ -48,7 +48,7 @@ Abre un acceso tras fallos para ver cuántos fallos del intervalo coinciden exac
 **Analysis coverage / Cobertura del análisis.** When lines are skipped, expand the coverage panel to see the recognized proportion, counts grouped by reason and up to ten original line numbers per reason. This helps distinguish unrelated events from unreadable timestamps, invalid JSON or addresses, and input limits. A quiet report with low coverage does not establish that a system is safe. The panel is local and contains no raw log text or identifiers; existing JSON and CSV export formats remain unchanged.
 
 
-## Desktop · 0.3.0
+## Desktop · 0.3.1
 
 **Linux** (Debian 12+, Ubuntu 24.04+ with Python 3.11+ and Tk). Build with `sh build-linux.sh` or download the verified .deb from Releases when available. Run `sudo apt install ./SecureLens-Linux-all.deb` in the download directory. Launch `securelens` or try `securelens-cli --redact --json`. Remove with `sudo apt remove securelens`.
 
@@ -143,3 +143,9 @@ Run `python3 -m unittest -v` and `node --test report.test.cjs browser.test.cjs` 
 Please keep real logs and personal information out of issues and pull requests.
 
 [MIT license](LICENSE)
+
+### Try 10,000 synthetic events
+
+[Open the mixed sample](https://sacris21.github.io/SecureLens/analyze.html?sample=large&lang=en) or select **10,000 synthetic events**. This replaces the current input and resets privacy and filters. The browser generates SSH and Windows records locally. With five failures in 300 seconds expect 500 flagged groups, 250 with a subsequent login. Compare with 24 seconds to see zero flagged groups. A login alone does not establish compromise.
+
+Desktop and CLI now require ISO timestamps like 2026-12-15T08:00:00Z or 2026-12-15T09:00:00+01:00, with optional fractional seconds. Invalid offsets such as +00:60 are skipped instead of shifting event times.

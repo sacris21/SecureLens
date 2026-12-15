@@ -141,6 +141,10 @@ def analyze(lines, threshold=5, window=300, *, year=None, offset=None, diagnosti
         stamp, host, status, user, address = event
         try:
             reason = "Invalid timestamp or missing timezone"
+            # fromisoformat silently carries invalid offset minutes into hours.
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+                                r"(?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])", stamp):
+                raise ValueError
             moment = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
             if moment.tzinfo is None:
                 raise ValueError
