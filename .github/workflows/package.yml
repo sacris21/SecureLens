@@ -1,6 +1,11 @@
 name: Package desktop
 on:
   workflow_dispatch:
+    inputs:
+      resume_mac:
+        description: "Optional previous main run ID for a macOS-only packaging fix"
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -8,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-24.04]
+        os: ${{ fromJSON(inputs.resume_mac && '["macos-latest"]' || '["windows-latest","macos-latest","ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -42,7 +47,7 @@ jobs:
           test "$(uname -m)" = arm64
           codesign --verify --deep --strict dist/SecureLens.app
           binary="$PWD/dist/SecureLens.app/Contents/MacOS/SecureLens"
-          lipo -verify_arch arm64 "$binary"
+          lipo "$binary" -verify_arch arm64
           (cd "$RUNNER_TEMP" && "$binary" --check-data && "$binary" --self-test)
           version=$(sed -n 's/^AppVersion=//p' installer.iss)
           pkgbuild --version "$version" --component dist/SecureLens.app --install-location /Applications SecureLens-macOS-arm64.pkg
@@ -66,10 +71,37 @@ jobs:
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Verify the previous source and workflow before reusing Linux and Windows
+        if: inputs.resume_mac != ''
+        env:
+          PREVIOUS: ${{ inputs.resume_mac }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$PREVIOUS" =~ ^[0-9]+$ ]]
+          parent=$(git rev-parse HEAD^)
+          git diff --exit-code "$parent" HEAD -- . ':(exclude).github/workflows/package.yml'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIOUS" > "$RUNNER_TEMP/previous.json"
+          jq -e --arg sha "$parent" --arg repo "$GITHUB_REPOSITORY" '
+            .head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo
+            and .path == ".github/workflows/package.yml" and .event == "workflow_dispatch"
+            and .status == "completed"' "$RUNNER_TEMP/previous.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIOUS/jobs" |
+            jq -e '[.jobs[] | select(.conclusion == "success") | .name] |
+              contains(["package (windows-latest)", "package (ubuntu-24.04)"])'
+      - uses: actions/download-artifact@v8
+        if: inputs.resume_mac != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.resume_mac }}
+          pattern: desktop-@(Linux|Windows)
+          merge-multiple: true
       - uses: actions/download-artifact@v8
         with:
           merge-multiple: true
