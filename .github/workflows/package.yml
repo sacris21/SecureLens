@@ -78,4 +78,4 @@ jobs:
           test -s SecureLens-Linux-all.deb
           sha256sum SecureLens-*.deb SecureLens-*.pkg SecureLens-*.exe > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
-          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "SecureLens $version" --notes "Linux desktop and CLI for Debian/Ubuntu, UTF-16 BOM import, Clear and automatic redaction on file changes. Diagnostics stay local and exports are unchanged. Instaladores sin firma de editor / Unsigned installers. Verify downloads against SHA256SUMS.txt." SecureLens-* SHA256SUMS.txt
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "SecureLens $version" --notes "Reject malformed ISO timestamps in desktop and CLI. Try the 10,000-event synthetic sample on GitHub Pages. Instaladores sin firma de editor / Unsigned installers. Verify downloads against SHA256SUMS.txt." SecureLens-* SHA256SUMS.txt

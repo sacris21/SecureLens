@@ -81,3 +81,12 @@ class WindowsTests(unittest.TestCase):
                 path.write_bytes(bad)
                 with self.assertRaises(ValueError):
                     analyze(read_log(path))
+
+class TimestampTests(unittest.TestCase):
+    def test_invalid_offset_is_not_normalized(self):
+        line = (ROOT / "windows.jsonl").read_text().splitlines()[0]
+        ssh = (ROOT / "examples/demo.log").read_text().splitlines()[0]
+        for event in (line, ssh):
+            for zone in ("+00:60", "-01:99", "+24:00", "Z+01:00"):
+                self.assertEqual(analyze([event.replace("Z", zone)])["skipped"], 1)
+            self.assertEqual(analyze([event.replace("Z", "+05:45")])["skipped"], 0)

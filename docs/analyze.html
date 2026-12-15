@@ -73,6 +73,7 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <button class="primary" id="open" data-en="Open a file">Abrir archivo</button>
 <span data-en="or drop here · UTF-8 or UTF-16 (BOM) · SSH (ISO 8601) or Windows JSONL · 5 MiB">o suéltalo aquí · UTF-8 o UTF-16 (BOM) · SSH (ISO 8601) o Windows JSONL · 5 MiB</span>
 <button class="push" id="sample" data-en="SSH sample">Ejemplo SSH</button>
+<button id="large" data-en="10,000 synthetic events">10.000 eventos ficticios</button>
 <button id="win" data-en="Windows sample">Ejemplo Windows</button>
 <button id="clear" data-en="Clear">Borrar</button></div>
 <div class="flex" id="settings">
@@ -248,6 +249,22 @@ function analyze(text,threshold,seconds,hide,times,diagnostics,matchesByLine){
  }
  rows.sort((a,b)=>Number(!!b.follow)-Number(!!a.follow)||b.peak-a.peak);
  return {threshold,window:seconds,redacted:hide,failed,accepted,skipped,rows};
+}
+function largeSample(){
+ const lines=[];
+ const networks=['192.0.2.','198.51.100.','203.0.113.'];
+ for(let round=0;round<20;round++){
+  for(let i=0;i<500;i++){
+   const stamp=new Date(Date.UTC(2026,11,15,8,0,round*10+i%10)).toISOString();
+   const ip=networks[i%3]+(1+Math.floor(i/3));
+   const host='lab-'+(1+i%20),user='demo'+i;
+   const ok=round===19&&i%4<2;
+   lines.push(i%2
+    ? JSON.stringify({EventID:ok?4624:4625,TimeCreated:stamp,Computer:host,TargetUserName:user,IpAddress:ip})
+    : stamp+' '+host+' sshd['+(1000+i)+']: '+(ok?'Accepted':'Failed')+' password for '+user+' from '+ip+' port 4242 ssh2');
+  }
+ }
+ return lines.join('\n');
 }
 function compareWindows(text,current,seconds){
  if(seconds===current.window)throw Error('same');
@@ -458,6 +475,7 @@ function language(){
  $('filter').setAttribute('aria-label',t('Filtrar','Filter'));
  $('lang').textContent=t('English','Español');$('search').placeholder=t('IP o equipo','IP or host');render();
 }
+$('large').onclick=()=>{clear();sample=true;raw=largeSample();calculate()};
 $('win').onclick=()=>{clear();sample=true;raw=windowsExample;$('threshold').value=2;calculate()};
 $('reset').onclick=()=>{reset();render()};
 $('csv').onclick=()=>{
@@ -491,7 +509,8 @@ window.onafterprint=()=>closed.forEach(e=>e.open=false);
 $('pdf').onclick=()=>window.print();
 language();
 const demo=new URLSearchParams(location.search).get('sample');
-if(demo==='ssh'||demo==='windows'){
+if(demo==='large') $('large').click();
+else if(demo==='ssh'||demo==='windows'){
  $(demo==='ssh'?'sample':'win').click();
  if(demo==='ssh'&&new URLSearchParams(location.search).get('compare')==='24'){
   compareNow();$('lab').scrollIntoView({block:'center'});
