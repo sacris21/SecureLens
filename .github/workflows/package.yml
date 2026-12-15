@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -19,9 +19,21 @@ jobs:
           python-version: '3.13'
       - run: python -m unittest -v
       - run: node --test report.test.cjs browser.test.cjs
-      - run: python smoke_desktop.py
-      - run: python -m pip install "pyinstaller>=6.16,<7"
-      - run: python -m PyInstaller --windowed --name SecureLens --add-data "dashboard.html:." --add-data "examples/demo.log:examples" desktop.py
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk xvfb xauth
+          xvfb-run -a /usr/bin/python3 smoke_desktop.py
+          sh build-linux.sh
+          sudo apt-get install -y ./SecureLens-Linux-all.deb
+          securelens-cli --redact --json > /tmp/demo.json
+          python -c "import json; assert json.load(open('/tmp/demo.json'))['failed'] == 22"
+      - if: runner.os != 'Linux'
+        run: python smoke_desktop.py
+      - if: runner.os != 'Linux'
+        run: python -m pip install "pyinstaller>=6.16,<7"
+      - if: runner.os != 'Linux'
+        run: python -m PyInstaller --windowed --name SecureLens --add-data "dashboard.html:." --add-data "examples/demo.log:examples" desktop.py
       - if: runner.os == 'macOS'
         run: |
           test "$(uname -m)" = arm64
@@ -40,6 +52,7 @@ jobs:
           path: |
             SecureLens-*.pkg
             SecureLens-*.exe
+            SecureLens-*.deb
           if-no-files-found: error
   draft:
     needs: package
@@ -62,6 +75,7 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test -s SecureLens-macOS-arm64.pkg
           test -s SecureLens-Windows-x64.exe
-          sha256sum SecureLens-*.pkg SecureLens-*.exe > SHA256SUMS.txt
+          test -s SecureLens-Linux-all.deb
+          sha256sum SecureLens-*.deb SecureLens-*.pkg SecureLens-*.exe > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
-          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "SecureLens $version" --notes "Review skipped lines with Coverage and see exact username matches on shared IPs. Diagnostics stay local and exports are unchanged. Instaladores sin firma de editor / Unsigned installers. Verify downloads against SHA256SUMS.txt." SecureLens-* SHA256SUMS.txt
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "SecureLens $version" --notes "Linux desktop and CLI for Debian/Ubuntu, UTF-16 BOM import, Clear and automatic redaction on file changes. Diagnostics stay local and exports are unchanged. Instaladores sin firma de editor / Unsigned installers. Verify downloads against SHA256SUMS.txt." SecureLens-* SHA256SUMS.txt
