@@ -26,6 +26,9 @@ jobs:
           xvfb-run -a /usr/bin/python3 smoke_desktop.py
           sh build-linux.sh
           sudo apt-get install -y ./SecureLens-Linux-all.deb
+          cd "$RUNNER_TEMP"
+          securelens --check-data
+          xvfb-run -a securelens --self-test
           securelens-cli --redact --json > /tmp/demo.json
           python -c "import json; assert json.load(open('/tmp/demo.json'))['failed'] == 22"
       - if: runner.os != 'Linux'
@@ -37,7 +40,10 @@ jobs:
       - if: runner.os == 'macOS'
         run: |
           test "$(uname -m)" = arm64
-          codesign --verify --deep dist/SecureLens.app
+          codesign --verify --deep --strict dist/SecureLens.app
+          binary="$PWD/dist/SecureLens.app/Contents/MacOS/SecureLens"
+          lipo -verify_arch arm64 "$binary"
+          (cd "$RUNNER_TEMP" && "$binary" --check-data && "$binary" --self-test)
           version=$(sed -n 's/^AppVersion=//p' installer.iss)
           pkgbuild --version "$version" --component dist/SecureLens.app --install-location /Applications SecureLens-macOS-arm64.pkg
           pkgutil --payload-files SecureLens-macOS-arm64.pkg | grep 'MacOS/SecureLens'
