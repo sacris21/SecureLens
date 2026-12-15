@@ -50,7 +50,11 @@ Abre un acceso tras fallos para ver cuántos fallos del intervalo coinciden exac
 
 ## Desktop · 0.3.1
 
+**macOS** · The arm64 package targets Apple Silicon, including M1. It is not Developer ID signed or notarized. macOS may block it. Keep Gatekeeper enabled and use the [browser analyzer](https://sacris21.github.io/SecureLens/analyze.html) if blocked or on Intel. The CI check starts the bundled app before packaging, not an installed copy.
+
 **Linux** (Debian 12+, Ubuntu 24.04+ with Python 3.11+ and Tk). Build with `sh build-linux.sh` or download the verified .deb from Releases when available. Run `sudo apt install ./SecureLens-Linux-all.deb` in the download directory. Launch `securelens` or try `securelens-cli --redact --json`. Remove with `sudo apt remove securelens`.
+
+**Startup checks** · From a graphical session run `securelens --self-test` on Debian/Ubuntu or `/Applications/SecureLens.app/Contents/MacOS/SecureLens --self-test` on supported Macs. Exit code 0 means the private example loaded with seven rows. Use `--check-data` instead to test the bundled sample and report template without a display. For terminal-only Linux use `securelens-cli --redact --json`. If Tk is missing, install python3-tk from your distribution. Do not remove dependency checks.
 
 **Privacy.** Opening another file restores redaction. Clear (Ctrl+L) discards the active report, search and file selection. It does not erase source files or exported reports. UTF-8 and BOM-marked UTF-16 are supported for desktop, CLI and web. Invalid encodings now stop import instead of replacing unknown characters.
 

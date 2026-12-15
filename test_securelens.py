@@ -113,5 +113,23 @@ class TestAnalysis(unittest.TestCase):
                 self.assertEqual(actual and (actual["line"], actual["evidence"]), expected)
 
 
+
+class DesktopStartup(unittest.TestCase):
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux display check")
+    def test_no_display(self):
+        import os
+        env = dict(os.environ, DISPLAY="", WAYLAND_DISPLAY="")
+        run = subprocess.run([sys.executable, str(ROOT / "desktop.py")],
+                             env=env, capture_output=True, text=True, timeout=15)
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("securelens-cli", run.stderr)
+        self.assertNotIn("Traceback", run.stderr)
+
+    def test_desktop_assets(self):
+        run = subprocess.run([sys.executable, str(ROOT / "desktop.py"), "--check-data"],
+                             capture_output=True, text=True, timeout=15)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

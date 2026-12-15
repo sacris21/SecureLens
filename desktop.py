@@ -1,10 +1,25 @@
 """SecureLens desktop application. All analysis stays on this device."""
 import json
-import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+import sys
 import webbrowser
 
 from securelens import read_log, Diagnostics, SAMPLE, analyze, redact, render
+
+if __name__ == "__main__" and sys.argv[1:] == ["--check-data"]:
+    # Exercise both packaged resources without loading Tk or user files.
+    example = redact(analyze(read_log(SAMPLE)))
+    if example["failed"] != 22 or not render(example):
+        raise SystemExit("SecureLens example check failed")
+    raise SystemExit(0)
+
+try:
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+except ImportError:
+    if __name__ != "__main__":
+        raise
+    raise SystemExit("SecureLens needs Tk. On Debian/Ubuntu install python3-tk. "
+                     "For terminal use securelens-cli or python3 securelens.py.") from None
 
 BG, PANEL, FG, MUTED, ACCENT = "#0b1626", "#162940", "#f0f7ff", "#b2c7dc", "#6aead1"
 
@@ -190,6 +205,24 @@ class Desktop:
 
 
 if __name__ == "__main__":
-    window = tk.Tk()
-    app = Desktop(window)
-    window.mainloop()
+    try:
+        window = tk.Tk()
+    except tk.TclError as exc:
+        print(f"SecureLens could not open a graphical session ({exc}). "
+              "Try securelens-cli --redact --json or python3 securelens.py --redact --json.",
+              file=sys.stderr)
+        raise SystemExit(2) from None
+    if sys.argv[1:] == ["--self-test"]:
+        window.withdraw()
+        # A modal error would otherwise hang a non-interactive check.
+        def fail(title, message):
+            raise RuntimeError(f"{title}: {message}")
+        messagebox.showerror = fail
+        app = Desktop(window)
+        window.update()
+        if not app.private.get() or len(app.tree.get_children()) != 7:
+            raise SystemExit(1)
+        window.destroy()
+    else:
+        app = Desktop(window)
+        window.mainloop()
