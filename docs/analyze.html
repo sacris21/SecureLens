@@ -71,7 +71,7 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <div id="drop" class="flex">
 <input id="file" type="file" hidden>
 <button class="primary" id="open" data-en="Open a file">Abrir archivo</button>
-<span data-en="or drop here · UTF-8 · SSH (ISO 8601) or Windows JSONL · 5 MiB">o suéltalo aquí · UTF-8 · SSH (ISO 8601) o Windows JSONL · 5 MiB</span>
+<span data-en="or drop here · UTF-8 or UTF-16 (BOM) · SSH (ISO 8601) or Windows JSONL · 5 MiB">o suéltalo aquí · UTF-8 o UTF-16 (BOM) · SSH (ISO 8601) o Windows JSONL · 5 MiB</span>
 <button class="push" id="sample" data-en="SSH sample">Ejemplo SSH</button>
 <button id="win" data-en="Windows sample">Ejemplo Windows</button>
 <button id="clear" data-en="Clear">Borrar</button></div>
@@ -119,6 +119,16 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 </main>
 <script id="engine">
 'use strict';
+function decodeLog(buffer){
+ const bytes=new Uint8Array(buffer);
+ // Only a byte order mark can opt a file into UTF-16.
+ const encoding=bytes[0]===0xff && bytes[1]===0xfe?'utf-16le':
+  bytes[0]===0xfe && bytes[1]===0xff?'utf-16be':'utf-8';
+ const text=new TextDecoder(encoding,{fatal:true}).decode(bytes);
+ if(text.includes('\0'))throw Error('binary');
+ if(!text.trim())throw Error('empty');
+ return text;
+}
 function address(value){
  if(/^[0-9.]+$/.test(value)){
   const parts=value.split('.');
@@ -341,7 +351,9 @@ function render(){
  $('status').className=error?'error':'';
  const errors={
   size:t('Límite de 5 MiB o 50 000 líneas. Prueba con un fragmento.','Limit of 5 MiB or 50,000 lines. Try a smaller extract.'),
-  read:t('No se pudo leer el archivo como UTF-8.','Unable to read this file as UTF-8.'),
+  read:t('No se pudo leer el archivo. Expórtalo como UTF-8 o UTF-16 con marca de orden de bytes (BOM).','Unable to read the file. Export as UTF-8 or UTF-16 with a byte order mark (BOM).'),
+  binary:t('Se detectaron caracteres nulos. Usa texto UTF-8 o UTF-16 con BOM. Para Windows, exporta a JSONL antes de abrir el archivo.','Null characters detected. Use UTF-8 or BOM-marked UTF-16 text. For Windows, export to JSONL first.'),
+  empty:t('El archivo está vacío. Elige un registro con eventos.','The file is empty. Choose a log containing events.'),
   limits:t('Introduce entre 1 y 1000 fallos y entre 1 y 86 400 segundos enteros.','Enter 1–1,000 failures and 1–86,400 whole seconds.')
  };
  $('status').textContent=errors[error]||'';
@@ -432,9 +444,12 @@ async function load(file){
  try{
   const bytes=await file.arrayBuffer();
   if(token!==sequence)return;
-  raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
-  calculate();
- }catch{if(token===sequence){error='read';render()}}
+  raw=decodeLog(bytes);
+ }catch(e){
+  if(token===sequence){error=['empty','binary'].includes(e.message)?e.message:'read';render()}
+  return;
+ }
+ calculate();
 }
 function language(){
  document.documentElement.lang=en?'en':'es';
