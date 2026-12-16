@@ -142,15 +142,22 @@ function address(value){
  }
  throw Error('address');
 }
+const ALLOWED_LOGON_TYPES=new Set([2,3,7,8,10,11,12,13]);
+const WINDOWS_SYSTEM_ACCOUNTS=new Set(['SYSTEM','LOCAL SERVICE','NETWORK SERVICE','ANONYMOUS LOGON']);
+function isWindowsSystemAccount(user){
+ const leaf=user.trim().split('\\').pop().toUpperCase();
+ return WINDOWS_SYSTEM_ACCOUNTS.has(leaf)||leaf.endsWith('$')||/^(?:DWM|UMFD)-\d+$/.test(leaf);
+}
 function parseLine(line){
  if(!line.trim())return {reason:'blank'};
- let stamp,host,success,user,ip;
+ let stamp,host,success,user,ip,isWindows=false,logonType;
  if(line.trimStart().startsWith('{')){
   let e;
   try{e=JSON.parse(line)}catch{return {reason:'json'}}
   if(![4624,4625,'4624','4625'].includes(e.EventID))return {reason:'unsupported'};
-  ({TimeCreated:stamp,Computer:host,TargetUserName:user,IpAddress:ip}=e);
+  ({TimeCreated:stamp,Computer:host,TargetUserName:user,IpAddress:ip,LogonType:logonType}=e);
   success=Number(e.EventID)===4624;
+  isWindows=true;
  }else{
   const match=/^(\S+)\s+(\S+)\s+sshd(?:-session)?(?:\[\d+\])?: (Failed|Accepted) (?:password|publickey|keyboard-interactive(?:\/pam)?|gssapi-with-mic) for (?:invalid user )?(\S+) from ([0-9a-fA-F:.]+) port \d+\b/.exec(line);
   if(!match)return {reason:'unsupported'};
@@ -158,13 +165,25 @@ function parseLine(line){
   success=match[3]==='Accepted';
  }
  if(![stamp,host,user,ip].every(v=>typeof v==='string'&&v.trim()&&v.length<=512))return {reason:'fields'};
+ if(isWindows){
+  if(logonType!==undefined && logonType!==null){
+   const lt=typeof logonType==='number'&&Number.isInteger(logonType)?logonType:
+    typeof logonType==='string'&&/^\d+$/.test(logonType.trim())?Number(logonType.trim()):null;
+   if(lt===null)return {reason:'fields'};
+   if(!ALLOWED_LOGON_TYPES.has(lt))return {reason:'filtered'};
+  }
+  if(isWindowsSystemAccount(user))return {reason:'filtered'};
+ }
  const iso=/^(\d{4}-\d\d-\d\d)T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.(\d+))?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(stamp);
  if(!iso||iso[1].startsWith('0000')||!Number.isFinite(Date.parse(iso[1]))||new Date(iso[1]).toISOString().slice(0,10)!==iso[1])return {reason:'timestamp'};
  const ms=Date.parse(stamp.replace(/\.\d+/,''));
  if(!Number.isFinite(ms))return {reason:'timestamp'};
  const time=ms*1000+Number((iso[3]||'').padEnd(6,'0').slice(0,6));
  if(!Number.isSafeInteger(time))return {reason:'timestamp'};
- try{return {time,host,ip:address(ip),success,user}}catch{return {reason:'address'}}
+ let parsedIp;
+ try{parsedIp=address(ip)}catch{return {reason:'address'}}
+ if(isWindows && (parsedIp==='::1'||parsedIp==='::'||parsedIp==='0.0.0.0'||parsedIp.startsWith('127.')))return {reason:'filtered'};
+ return {time,host,ip:parsedIp,success,user};
 }
 function utcStamp(time){
  return new Date(Math.floor(time/1000)).toISOString().slice(0,-1)+String((time%1000+1000)%1000).padStart(3,'0')+'Z';
@@ -348,6 +367,7 @@ function drawCoverage(d){
  const reasons={
   blank:t('Línea vacía','Blank line'),
   unsupported:t('Formato o evento no admitido','Unsupported format or event'),
+  filtered:t('Evento local o de servicio de Windows filtrado','Local or service Windows event'),
   json:t('JSON inválido','Invalid JSON'),
   fields:t('Campos ausentes o demasiado largos','Missing or oversized fields'),
   timestamp:t('Fecha inválida o sin zona horaria','Invalid timestamp or missing timezone'),

@@ -24,6 +24,37 @@ PATTERN = re.compile(
 
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 CLASSIC = re.compile(r"^([A-Z][a-z]{2}) +(\d{1,2}) (\d{2}:\d{2}:\d{2}) (.*)$")
+ALLOWED_WINDOWS_LOGON_TYPES = frozenset({2, 3, 7, 8, 10, 11, 12, 13})
+WINDOWS_SYSTEM_ACCOUNTS = frozenset({
+    "SYSTEM",
+    "LOCAL SERVICE",
+    "NETWORK SERVICE",
+    "ANONYMOUS LOGON",
+})
+WINDOWS_VIRTUAL_ACCOUNT = re.compile(r"^(?:DWM|UMFD)-\d+$")
+
+
+def _parse_windows_logon_type(value):
+    """Return an integer LogonType when valid, or None otherwise."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        if text.isascii() and text.isdigit():
+            return int(text)
+    return None
+
+
+def _is_windows_system_account(user):
+    """Identify built-in Windows service, virtual, and machine accounts."""
+    leaf = user.strip().rsplit("\\", 1)[-1].upper()
+    return (
+        leaf in WINDOWS_SYSTEM_ACCOUNTS
+        or leaf.endswith("$")
+        or bool(WINDOWS_VIRTUAL_ACCOUNT.fullmatch(leaf))
+    )
 
 
 class _BoundedGzipReader(io.RawIOBase):
@@ -141,9 +172,17 @@ def parse_event(line, year=None, offset=None, *, diagnostics=None, number=None):
                 return skip("Unsupported event")
             data = [item.get(field) for field in
                     ("TimeCreated", "Computer", "TargetUserName", "IpAddress")]
-            if not all(isinstance(v, str) and v.strip() for v in data):
+            if not all(isinstance(v, str) and v.strip() and len(v) <= 512 for v in data):
                 return skip("Missing or invalid fields")
+            if "LogonType" in item and item["LogonType"] is not None:
+                logon_type = _parse_windows_logon_type(item["LogonType"])
+                if logon_type is None:
+                    return skip("Missing or invalid fields")
+                if logon_type not in ALLOWED_WINDOWS_LOGON_TYPES:
+                    return skip("Local or service Windows event")
             stamp, host, user, address = data
+            if _is_windows_system_account(user):
+                return skip("Local or service Windows event")
             return stamp, host, "Accepted" if event_id == "4624" else "Failed", user, address
         except (ValueError, RecursionError):
             return skip("Invalid JSON")
@@ -173,6 +212,7 @@ def analyze(lines, threshold=5, window=300, *, year=None, offset=None, diagnosti
     groups = defaultdict(list)
     skipped = failed = accepted = 0
     for number, line in enumerate(lines, 1):
+        is_windows = line.lstrip().startswith("{")
         event = parse_event(line, year, offset, diagnostics=diagnostics, number=number)
         if not event:
             skipped += 1
@@ -192,7 +232,11 @@ def analyze(lines, threshold=5, window=300, *, year=None, offset=None, diagnosti
             if "%" in address:
                 raise ValueError
             addr = ipaddress.ip_address(address)
-            ip = str(getattr(addr, "ipv4_mapped", None) or addr)
+            resolved = getattr(addr, "ipv4_mapped", None) or addr
+            if is_windows and (resolved.is_loopback or resolved.is_unspecified):
+                reason = "Local or service Windows event"
+                raise ValueError
+            ip = str(resolved)
         except (ValueError, OverflowError):
             if diagnostics is not None:
                 diagnostics.skip(reason, number)
