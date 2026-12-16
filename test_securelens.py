@@ -182,6 +182,11 @@ class DesktopStartup(unittest.TestCase):
                              capture_output=True, text=True, timeout=15)
         self.assertEqual(run.returncode, 0, run.stderr)
 
+    def test_desktop_i18n(self):
+        run = subprocess.run([sys.executable, str(ROOT / "desktop.py"), "--check-i18n"],
+                             capture_output=True, text=True, timeout=15)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
 
 class CsvBytes(unittest.TestCase):
     def test_csv_has_one_line_ending_per_record(self):

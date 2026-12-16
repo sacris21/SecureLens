@@ -50,6 +50,13 @@ assert "account-1" in ui.info.cget("text")
 ui.private.set(False)
 ui.load(ROOT / "windows.jsonl")
 assert ui.private.get() and "learner" not in ui.info.cget("text")
+ui.toggle_language()
+root.update()
+assert ui.lang == "es" and "Archivo local" in ui.stats.cget("text")
+assert ui.mode.get() == "Todos los orígenes"
+ui.toggle_language()
+root.update()
+assert ui.lang == "en" and ui.mode.get() == "All sources"
 ui.clear()
 root.update()
 assert ui.path is None and ui.result is None and not ui.tree.get_children()
