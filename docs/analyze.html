@@ -266,6 +266,13 @@ function largeSample(){
  }
  return lines.join('\n');
 }
+// The first eight lines of the built-in SSH exercise end with a login.
+function loginEvidence(text,seconds){
+ const events=text.split(/\r?\n/,8).map(parseLine);
+ const login=events.pop();
+ return events.flatMap((e,i)=>!e.success&&e.ip===login.ip&&e.host===login.host&&
+  e.time<=login.time&&login.time-e.time<=seconds*1000000?[i+1]:[]);
+}
 function compareWindows(text,current,seconds){
  if(seconds===current.window)throw Error('same');
  const alternative=analyze(text,current.threshold,seconds,true);
@@ -317,8 +324,15 @@ function drawComparison(){
  }
  const delta=b.followed-a.followed;
  add(target,'p',delta?t('Cambio en orígenes con acceso tras fallos','Change in sources with login after failures')+' · '+(delta>0?'+':'')+delta:t('Se mantiene el número de orígenes con acceso tras fallos.','The count of sources with a login after failures stays the same.'));
- if(sample&&raw===example&&data.threshold===5&&[a.seconds,b.seconds].sort((x,y)=>x-y).join(',')==='24,300'){
-  add(target,'p',t('En el segundo 42 solo quedan cuatro fallos dentro de los últimos 24 segundos (18, 24, 30 y 36). El acceso sigue en la línea 8.','At second 42 only four failures fall within the last 24 seconds (18, 24, 30 and 36). The login remains on line 8.'));
+ if(sample&&raw===example){
+  add(target,'p',t('Acceso SSH de la línea 8 · El pico puede ocurrir antes del acceso. Se incluye el límite inicial.','SSH login on line 8 · The peak may precede the login. The start of the window counts.'));
+  for(const {seconds} of comparison){
+   const lines=loginEvidence(example,seconds);
+   const count=lines.length+' / '+data.threshold;
+   const verdict=lines.length>=data.threshold?t('alcanza el umbral','threshold met'):t('por debajo del umbral','below threshold');
+   const evidence=lines.length?t('Líneas ','Lines ')+lines.join(', '):t('Sin fallos recientes','No recent failures');
+   add(target,'p',seconds+' s · '+count+' · '+verdict+' · '+evidence);
+  }
  }
 }
 function compareNow(){
@@ -512,7 +526,9 @@ const demo=new URLSearchParams(location.search).get('sample');
 if(demo==='large') $('large').click();
 else if(demo==='ssh'||demo==='windows'){
  $(demo==='ssh'?'sample':'win').click();
- if(demo==='ssh'&&new URLSearchParams(location.search).get('compare')==='24'){
+ const preset=new URLSearchParams(location.search).get('compare');
+ if(demo==='ssh'&&['24','29','30'].includes(preset)){
+  $('alt').value=preset;
   compareNow();$('lab').scrollIntoView({block:'center'});
  }else{
  const first=$('rows').querySelector('details');
