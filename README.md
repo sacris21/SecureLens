@@ -10,6 +10,15 @@ Review SSH and Windows authentication logs offline. Find repeated failures, chec
 
 ## Compare two windows
 
+[29 seconds](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&compare=29&lang=en) · [30 seconds](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&compare=30&lang=en)
+
+At the SSH login on line 8, lines 4–7 count in 29 seconds. At 30 seconds, line 3 falls exactly on the inclusive boundary, reaching the threshold of five. The peak in the table can occur earlier. Only the built-in SSH exercise shows this walkthrough.
+
+[29 segundos](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&compare=29&lang=es) · [30 segundos](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&compare=30&lang=es)
+
+En el acceso de la línea 8 cuentan las líneas 4–7 con 29 segundos. Con 30 entra la línea 3, justo en el límite, y se alcanzan cinco fallos. El pico de la tabla puede ser anterior. La explicación solo aparece en el ejemplo SSH integrado.
+
+
 [Try 300 vs 24 seconds](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&compare=24&lang=en) · [Comparar en español](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&compare=24&lang=es)
 
 Both intervals flag three sources. Only the longer one counts a subsequent login after five recent failures. At second 42 the last 24 seconds contain four failures. The login still exists in the original file.

@@ -194,7 +194,7 @@ test('reject empty, binary, unmarked UTF-16 and truncated input',()=>{
  for(const bytes of [[0xc3],[255,254,65],[254,255,216,0]])
   assert.throws(()=>context.decodeLog(Uint8Array.from(bytes)),TypeError);
 });
-test('failed imports clear previous results and late reads cannot restore them',async()=>{
+function mockUI(search='?lang=es'){
  const controls=new Map();
  function element(){
   return {children:[],style:{},value:'',append(child){this.children.push(child)},
@@ -204,12 +204,21 @@ test('failed imports clear previous results and late reads cannot restore them',
   if(!controls.has(id))controls.set(id,element());
   return controls.get(id);
  }
+ for(const id of ['threshold','window','alt']){
+  Object.defineProperty(get(id),'valueAsNumber',{get(){return Number(this.value)},set(n){this.value=n}});
+ }
+ get('sample').click=()=>get('sample').onclick();
+ get('lab').scrollIntoView=()=>{};
  get('threshold').valueAsNumber=2;
  get('window').valueAsNumber=300;
  const ui=vm.createContext({URL,URLSearchParams,TextDecoder,window:{},
-  location:{search:'?lang=es',protocol:'file:'},
+  location:{search,protocol:'file:'},
   document:{getElementById:get,createElement:element,querySelectorAll:()=>[],documentElement:{}}});
  vm.runInContext(scripts.join('\n'),ui);
+ return {ui,get};
+}
+test('failed imports clear previous results and late reads cannot restore them',async()=>{
+ const {ui,get}=mockUI();
  const file=bytes=>({size:bytes.length,arrayBuffer:async()=>bytes});
  for(const bad of [Buffer.alloc(0),Buffer.from('abc\0'),Buffer.from([255,254,1])]){
   await ui.load(file(Buffer.from('\uFEFF'+win,'utf16le')));
@@ -255,4 +264,32 @@ test('recognizes PAM keyboard-interactive and GSSAPI SSH authentication methods'
  assert.deepEqual([r.failed,r.accepted,r.skipped],[2,1,0]);
  assert.equal(r.rows[0].follow.line,3);
  assert.doesNotMatch(JSON.stringify(r),/bob|edge-01|192\.0\.2\.55/);
+});
+
+test('SSH comparison explains inclusive boundaries separately from peak counts',()=>{
+ for(const [seconds,lines,peak] of [[24,[4,5,6,7],5],[29,[4,5,6,7],5],[30,[3,4,5,6,7],6]]){
+  assert.deepEqual(Array.from(context.loginEvidence(sample,seconds)),lines);
+  for(const lang of ['en','es']){
+   const {ui,get}=mockUI('?sample=ssh&compare='+seconds+'&lang='+lang);
+   assert.equal(get('alt').valueAsNumber,seconds);
+   const last=()=>get('comparison').children.at(-1).textContent;
+   assert.ok(last().startsWith(seconds+' s · '+lines.length+' / 5'));
+   assert.ok(last().endsWith(lines.join(', ')));
+   assert.equal(vm.runInContext('comparison[1].peak',ui),peak);
+   assert.equal(vm.runInContext('comparison[1].followed',ui),Number(seconds===30));
+   assert.equal(vm.runInContext('data.window',ui),300);
+   get('lang').onclick();
+   assert.ok(last().includes(lang==='en'?'Líneas':'Lines'));
+   get('clear').onclick();
+   assert.equal(get('comparison').children.length,0);
+  }
+ }
+});
+test('a local file identical to the SSH example receives no exercise hints',async()=>{
+ const {ui,get}=mockUI('?sample=ssh&compare=30&lang=en');
+ const bytes=Buffer.from(sample);
+ await ui.load({size:bytes.length,arrayBuffer:async()=>bytes});
+ get('compare').onclick();
+ assert.equal(get('comparison').children.length,2);
+ assert.doesNotMatch(JSON.stringify(get('comparison')),/SSH login on line 8/);
 });
