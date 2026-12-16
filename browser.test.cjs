@@ -43,7 +43,8 @@ test('desktop parity on 100 shuffled sequences',()=>{
   const time=new Date(Date.UTC(2026,1,1,0,0,rand(950))).toISOString();
   return time+' lab-'+rand(3)+' sshd[84]: '+(rand(5)?'Failed':'Accepted')+' password for alice from 192.0.2.'+rand(3)+' port 22 ssh2';
  }));
- const expected=JSON.parse(execFileSync('python',['-c',
+ const py=process.platform==='win32'?'python':'python3';
+ const expected=JSON.parse(execFileSync(py,['-c',
   'import json,sys,securelens; print(json.dumps([securelens.analyze(lines,3,200) for lines in json.load(sys.stdin)]))'],
   {input:JSON.stringify(sets),encoding:'utf8',maxBuffer:8000000}));
  sets.forEach((lines,i)=>{
@@ -242,4 +243,16 @@ test('large mixed sample has reproducible counts and hides identifiers',()=>{
  assert.equal(result.rows.filter(r=>r.first).length,500);
  assert.doesNotMatch(JSON.stringify(result),/192\.0\.2\.|lab-|demo\d/);
  assert.equal(run(text,5,24).rows.filter(r=>r.first).length,0);
+});
+
+test('recognizes PAM keyboard-interactive and GSSAPI SSH authentication methods',()=>{
+ const lines=[
+  '2026-03-01T10:00:00Z edge-01 sshd[201]: Failed keyboard-interactive/pam for invalid user bob from 192.0.2.55 port 50123 ssh2',
+  '2026-03-01T10:00:04Z edge-01 sshd[202]: Failed keyboard-interactive for bob from 192.0.2.55 port 50124 ssh2',
+  '2026-03-01T10:00:08Z edge-01 sshd[203]: Accepted gssapi-with-mic for bob from 192.0.2.55 port 50125 ssh2'
+ ].join('\n');
+ const r=run(lines,2,300,true);
+ assert.deepEqual([r.failed,r.accepted,r.skipped],[2,1,0]);
+ assert.equal(r.rows[0].follow.line,3);
+ assert.doesNotMatch(JSON.stringify(r),/bob|edge-01|192\.0\.2\.55/);
 });

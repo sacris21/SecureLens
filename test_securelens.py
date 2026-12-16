@@ -1,3 +1,4 @@
+import gzip
 import json
 import random
 import subprocess
@@ -6,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from securelens import analyze, redact, render, ROOT, SAMPLE
+from securelens import analyze, read_log, redact, render, render_csv, ROOT, SAMPLE
 
 
 def event(time="00:00:00Z", host="edge", ip="192.0.2.1", status="Failed"):
@@ -111,6 +112,57 @@ class TestAnalysis(unittest.TestCase):
             for key, expected in (("first", first), ("follow", follow)):
                 actual = row[key]
                 self.assertEqual(actual and (actual["line"], actual["evidence"]), expected)
+
+    def test_pam_and_gssapi_methods(self):
+        lines = [
+            "2026-03-01T10:00:00Z edge-01 sshd[10]: Failed keyboard-interactive/pam for invalid user ops from 192.0.2.88 port 51000 ssh2",
+            "2026-03-01T10:00:05Z edge-01 sshd[11]: Failed keyboard-interactive for ops from 192.0.2.88 port 51001 ssh2",
+            "2026-03-01T10:00:09Z edge-01 sshd[12]: Accepted gssapi-with-mic for ops from 192.0.2.88 port 51002 ssh2",
+        ]
+        report = redact(analyze(lines, 2, 300))
+        self.assertEqual((report["failed"], report["accepted"], report["skipped"]), (2, 1, 0))
+        self.assertEqual(report["rows"][0]["follow"]["line"], 3)
+        for secret in ("ops", "edge-01", "192.0.2.88"):
+            self.assertNotIn(secret, render_csv(report["rows"]))
+
+    def test_gzip_logs_and_decompression_limit(self):
+        sample_bytes = SAMPLE.read_bytes()
+        with tempfile.TemporaryDirectory() as folder:
+            gz_path = Path(folder) / "auth.log.1.gz"
+            gz_path.write_bytes(gzip.compress(sample_bytes))
+            self.assertEqual(analyze(read_log(gz_path)), analyze(SAMPLE.read_text().splitlines()))
+
+            utf16_gz = Path(folder) / "win.jsonl.gz"
+            utf16_gz.write_bytes(gzip.compress(("\ufeff" + (ROOT / "windows.jsonl").read_text()).encode("utf-16-le")))
+            self.assertEqual(analyze(read_log(utf16_gz), 2)["rows"][0]["follow"]["line"], 3)
+
+            with self.assertRaises(ValueError):
+                list(read_log(gz_path, max_bytes=32))
+
+            corrupt_gz = Path(folder) / "broken.gz"
+            corrupt_gz.write_bytes(b"\x1f\x8b\x08\x00truncated")
+            with self.assertRaises(ValueError):
+                list(read_log(corrupt_gz))
+
+    def test_csv_cli_and_formula_neutralization(self):
+        rows = [dict(ip="192.0.2.1", host="=1+1", count=2, peak=2,
+                     first=dict(time="2026-03-01T00:00:00+00:00", line=1, evidence=[1, 2]),
+                     follow=None)]
+        csv_text = render_csv(rows)
+        self.assertIn("\"'=1+1\"", csv_text)
+        cmd = [sys.executable, str(ROOT / "securelens.py"), "--redact", "--csv"]
+        out = subprocess.check_output(cmd, text=True)
+        self.assertIn("source-1", out)
+        self.assertNotIn("192.0.2.11", out)
+        self.assertNotIn("edge-01", out)
+        with tempfile.TemporaryDirectory() as folder:
+            csv_file = Path(folder) / "out.csv"
+            subprocess.check_call(cmd + ["-o", str(csv_file)], stdout=subprocess.DEVNULL)
+            saved = csv_file.read_text(encoding="utf-8-sig")
+            self.assertEqual(saved.replace("\r\n", "\n"), out.replace("\r\n", "\n"))
+        self.assertNotEqual(
+            subprocess.run([sys.executable, str(ROOT / "securelens.py"), "--json", "--csv"],
+                           capture_output=True).returncode, 0)
 
 
 

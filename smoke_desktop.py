@@ -16,6 +16,22 @@ assert "7 / 7" in ui.info.cget("text")
 ui.query.set("source-2")
 root.update()
 assert len(ui.tree.get_children()) == 1
+ui.query.set("")
+ui.mode.set("Alerts only")
+ui.filter_rows()
+root.update()
+assert len(ui.tree.get_children()) == 3
+ui.mode.set("Success after failures")
+ui.filter_rows()
+root.update()
+assert len(ui.tree.get_children()) == 1
+ui.mode.set("All sources")
+ui.sort_by("Events")
+root.update()
+assert [int(ui.tree.set(item, "Events")) for item in ui.tree.get_children()] == [8, 6, 5, 4, 1, 1, 1]
+ui.sort_by("Events")
+root.update()
+assert [int(ui.tree.set(item, "Events")) for item in ui.tree.get_children()] == [1, 1, 1, 4, 5, 6, 8]
 ui.threshold.set("2")
 ui.load(ROOT / "windows.jsonl")
 root.update()
