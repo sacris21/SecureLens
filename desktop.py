@@ -244,7 +244,7 @@ class Desktop:
             payload = (json.dumps(self.result, indent=2) if kind == "json" else
                        "\ufeff" + render_csv(self.visible_rows) if kind == "csv" else
                        render(self.result))
-            with open(path, "x", encoding="utf8",
+            with open(path, "x", encoding="utf8", newline="" if kind == "csv" else None,
                       opener=lambda p, flags: os.open(p, flags, 0o600)) as stream:
                 stream.write(payload)
             if kind == "html":

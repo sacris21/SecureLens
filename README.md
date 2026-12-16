@@ -50,6 +50,10 @@ Abre un acceso tras fallos para ver cuántos fallos del intervalo coinciden exac
 
 ## Desktop · 0.3.2
 
+CSV files use UTF-8 with a BOM and one CRLF per record on every platform. Terminal output uses UTF-8 without a BOM. For a private demo export, run `python3 securelens.py --csv --redact -o example.csv` with a new filename. Expect a header and seven rows. On Windows use `py -3` instead of `python3`.
+
+Los CSV se guardan sin filas vacías adicionales en Windows. Con el ejemplo y sin filtros se obtienen siete filas más la cabecera.
+
 **macOS** · The arm64 package targets Apple Silicon, including M1. It is not Developer ID signed or notarized. macOS may block it. Keep Gatekeeper enabled and use the [browser analyzer](https://sacris21.github.io/SecureLens/analyze.html) if blocked or on Intel. The CI check starts the bundled app before packaging, not an installed copy.
 
 **Linux** (Debian 12+, Ubuntu 24.04+ with Python 3.11+ and Tk). Build with `sh build-linux.sh` or download the verified .deb from Releases when available. Run `sudo apt install ./SecureLens-Linux-all.deb` in the download directory. Launch `securelens` or try `securelens-cli --redact --json`. Remove with `sudo apt remove securelens`.

@@ -298,12 +298,14 @@ def main():
             print(json.dumps(result, indent=2))
             return
         if args.csv and not args.o:
-            print(render_csv(result["rows"]), end="")
+            # Avoid Windows text-mode translation of existing CRLF pairs.
+            import sys
+            sys.stdout.buffer.write(render_csv(result["rows"]).encode("utf-8"))
             return
         output = args.o or Path("report.html")
         content = (json.dumps(result, indent=2) if args.json else
                    "\ufeff" + render_csv(result["rows"]) if args.csv else render(result))
-        with open(output, "x", encoding="utf8",
+        with open(output, "x", encoding="utf8", newline="" if args.csv else None,
                   opener=lambda path, flags: os.open(path, flags, 0o600)) as file:
             file.write(content)
         print(output.resolve())

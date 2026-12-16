@@ -183,5 +183,17 @@ class DesktopStartup(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
 
 
+class CsvBytes(unittest.TestCase):
+    def test_csv_has_one_line_ending_per_record(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "summary.csv"
+            cmd = [sys.executable, str(ROOT / "securelens.py"), "--csv", "--redact"]
+            stdout = subprocess.check_output(cmd)
+            subprocess.check_call(cmd + ["-o", str(path)], stdout=subprocess.DEVNULL)
+            self.assertEqual(path.read_bytes(), b"\xef\xbb\xbf" + stdout)
+            self.assertEqual(stdout.count(b"\r\n"), 8)
+            self.assertNotIn(b"\r\r", stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
