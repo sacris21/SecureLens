@@ -48,7 +48,7 @@ Abre un acceso tras fallos para ver cuántos fallos del intervalo coinciden exac
 **Analysis coverage / Cobertura del análisis.** When lines are skipped, expand the coverage panel to see the recognized proportion, counts grouped by reason and up to ten original line numbers per reason. This helps distinguish unrelated events from unreadable timestamps, invalid JSON or addresses, and input limits. A quiet report with low coverage does not establish that a system is safe. The panel is local and contains no raw log text or identifiers; existing JSON and CSV export formats remain unchanged.
 
 
-## Desktop · 0.3.1
+## Desktop · 0.3.2
 
 **macOS** · The arm64 package targets Apple Silicon, including M1. It is not Developer ID signed or notarized. macOS may block it. Keep Gatekeeper enabled and use the [browser analyzer](https://sacris21.github.io/SecureLens/analyze.html) if blocked or on Intel. The CI check starts the bundled app before packaging, not an installed copy.
 
@@ -109,6 +109,7 @@ Replace the sample path below with a local log you are authorized to review. On 
 ```sh
 python3 securelens.py examples/demo.log --threshold 3 --window 120 -o review.html --open
 python3 securelens.py examples/demo.log --json -o summary.json
+python3 securelens.py examples/demo.log --redact --csv -o summary.csv
 ```
 
 Omit `-o` with `--json` to print the summary to standard output. Reports can include addresses, hostnames and account names. Keep them private.
@@ -121,7 +122,7 @@ Use UTF-8 or BOM-marked UTF-16 text with one event per line and an ISO timestamp
 2026-03-01T10:00:00Z edge-01 sshd[100]: Failed password for demo from 192.0.2.11 port 4242 ssh2
 ```
 
-The parser recognizes Failed and Accepted messages for password and publickey authentication from sshd or sshd-session, including IPv6. Unrelated messages, malformed entries and traditional syslog dates without explicit settings count as skipped. Check this count before interpreting a quiet report.
+The parser recognizes Failed and Accepted messages for password, publickey, keyboard-interactive (including PAM) and gssapi-with-mic authentication from sshd or sshd-session, including IPv6. Desktop and CLI also read `.gz` compressed log archives directly (up to 100 MiB decompressed). Unrelated messages, malformed entries and traditional syslog dates without explicit settings count as skipped. Check this count before interpreting a quiet report.
 
 ### Traditional syslog and privacy
 

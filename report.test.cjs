@@ -29,10 +29,12 @@ function page() {
   get('filter').value='all';
   const html=fs.readFileSync('dashboard.html','utf8');
   const js=html.split('<script>')[1].split('</script>')[0];
-  vm.runInNewContext(js, {
+  const ctx = {
     document:{getElementById:get,createElement:tag=>new Element(tag)},
     window:{addEventListener(){}},matchMedia:()=>({matches:false})
-  }, {timeout:2000});
+  };
+  vm.runInNewContext(js, ctx, {timeout:2000});
+  get._ctx = ctx;
   return get;
 }
 
@@ -55,4 +57,14 @@ test('typing leaves exact mode and reset restores all sources',()=>{
   get('reset').onclick();
   assert.equal(get('selection').textContent,'');
   assert.equal(get('rows').children.length,3);
+});
+
+test('dashboard reportCSV neutralizes formula prefixes and disables empty CSV export',()=>{
+  const get=page();
+  assert.equal(get('csv').disabled,false);
+  const csv=get._ctx.reportCSV([{ip:'192.0.2.1',host:'=CMD()',count:4,peak:4}]);
+  assert.ok(csv.includes('"\'=CMD()"'));
+  get('query').value='no-such-host';
+  get('query').oninput();
+  assert.equal(get('csv').disabled,true);
 });

@@ -152,7 +152,7 @@ function parseLine(line){
   ({TimeCreated:stamp,Computer:host,TargetUserName:user,IpAddress:ip}=e);
   success=Number(e.EventID)===4624;
  }else{
-  const match=/^(\S+)\s+(\S+)\s+sshd(?:-session)?(?:\[\d+\])?: (Failed|Accepted) (?:password|publickey) for (?:invalid user )?(\S+) from ([0-9a-fA-F:.]+) port \d+\b/.exec(line);
+  const match=/^(\S+)\s+(\S+)\s+sshd(?:-session)?(?:\[\d+\])?: (Failed|Accepted) (?:password|publickey|keyboard-interactive(?:\/pam)?|gssapi-with-mic) for (?:invalid user )?(\S+) from ([0-9a-fA-F:.]+) port \d+\b/.exec(line);
   if(!match)return {reason:'unsupported'};
   [,stamp,host,,user,ip]=match;
   success=match[3]==='Accepted';
