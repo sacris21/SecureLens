@@ -80,7 +80,7 @@ To export a local Security log you have permission to read, use PowerShell in th
 
     ./export-windows.ps1 | Out-File -Encoding utf8 -NoClobber -FilePath local.jsonl
 
-The script reads up to 5,000 recent events. Keep the export private. Load local.jsonl with the desktop app or CLI. Direct EVTX input is unsupported. Each JSON line needs EventID (4624 or 4625), TimeCreated with zone, Computer, TargetUserName and IpAddress. Records without a usable IP are skipped. IPv4-mapped IPv6 addresses share a bucket with their IPv4 equivalent. Mixed logs are grouped by host and source across protocols.
+The script exports up to 5,000 recent interactive or network logon events (`LogonType` 2, 3, 7, 8, 10–13) while filtering out service/batch/system logon types, built-in system or machine accounts (`SYSTEM`, `LOCAL SERVICE`, `NETWORK SERVICE`, `ANONYMOUS LOGON`, `DWM-*`, `UMFD-*`, `*$`), and missing or loopback addresses (`127.0.0.0/8`, `::1`, `0.0.0.0`, `::`). The Python and browser parsers apply the same filters when analyzing Windows JSONL (keeping `LogonType` optional for compatibility with existing extracts) and report filtered records in Coverage diagnostics. Keep the export private. Load local.jsonl with the desktop app or CLI. Direct EVTX input is unsupported. Each JSON line needs EventID (4624 or 4625), TimeCreated with zone, Computer, TargetUserName and IpAddress. Records without a usable IP are skipped. IPv4-mapped IPv6 addresses share a bucket with their IPv4 equivalent. Mixed logs are grouped by host and source across protocols.
 
 ## Try it in under a minute
 

@@ -256,3 +256,44 @@ test('recognizes PAM keyboard-interactive and GSSAPI SSH authentication methods'
  assert.equal(r.rows[0].follow.line,3);
  assert.doesNotMatch(JSON.stringify(r),/bob|edge-01|192\.0\.2\.55/);
 });
+
+test('filters Windows LogonType, system accounts and loopback with Python parity',()=>{
+ const base=JSON.parse(win.trim().split('\n')[0]);
+ const rows=[
+  {...base,LogonType:10,TargetUserName:'alice'},
+  {...base,LogonType:'3',TargetUserName:'dwm-ops'},
+  {...base,LogonType:null,TargetUserName:'bob'},
+  {...base,LogonType:5,IpAddress:'-'},
+  {...base,LogonType:'0',TargetUserName:'SYSTEM'},
+  {...base,LogonType:4},
+  {...base,LogonType:9},
+  {...base,LogonType:3,TargetUserName:'NT AUTHORITY\\SYSTEM'},
+  {...base,LogonType:3,TargetUserName:'LOCAL SERVICE'},
+  {...base,LogonType:3,TargetUserName:'NETWORK SERVICE'},
+  {...base,LogonType:3,TargetUserName:'ANONYMOUS LOGON'},
+  {...base,LogonType:2,TargetUserName:'DWM-1'},
+  {...base,LogonType:2,TargetUserName:'UMFD-0'},
+  {...base,LogonType:3,TargetUserName:'EDGE-HOST$'},
+  {...base,LogonType:3,IpAddress:'127.0.0.1'},
+  {...base,LogonType:3,IpAddress:'::1'},
+  {...base,LogonType:3,IpAddress:'::ffff:127.0.0.1'},
+  {...base,LogonType:3,IpAddress:'0.0.0.0'},
+  {...base,LogonType:3,IpAddress:'::'},
+  {...base,LogonType:'bad'},
+  {...base,LogonType:true}
+ ];
+ const text=rows.map(r=>JSON.stringify(r)).join('\n')+
+  '\n2026-03-01T10:00:00Z lab-ssh sshd[10]: Failed password for alice from 127.0.0.1 port 22 ssh2';
+ const diagnostics=new Map();
+ const got=JSON.parse(JSON.stringify(context.analyze(text,1,300,false,new Map(),diagnostics)));
+ delete got.redacted;
+ for(const row of got.rows)for(const e of [row.first,row.follow])if(e)e.time=e.time.replace('.000000Z','+00:00');
+ const py=process.platform==='win32'?'python':'python3';
+ const expected=JSON.parse(execFileSync(py,['-c',
+  'import json,sys,securelens; d=securelens.Diagnostics(); r=securelens.analyze(sys.stdin.read().splitlines(),1,300,diagnostics=d); print(json.dumps({"report":r,"filtered":d.skips["Local or service Windows event"][0],"fields":d.skips["Missing or invalid fields"][0]}))'],
+  {input:text,encoding:'utf8'}));
+ assert.deepEqual(got,expected.report);
+ assert.equal(diagnostics.get('filtered').count,expected.filtered);
+ assert.equal(diagnostics.get('fields').count,expected.fields);
+ assert.doesNotMatch(JSON.stringify([...diagnostics]),/EDGE-HOST\$|SYSTEM/);
+});

@@ -61,6 +61,46 @@ class WindowsTests(unittest.TestCase):
         analyze(lines, 2, 62, diagnostics=d)
         self.assertFalse(d.matches)
 
+    def test_windows_noise_filtering_and_compatibility(self):
+        from securelens import Diagnostics
+        base = json.loads(self.lines[0])
+        d = Diagnostics()
+        kept = [
+            json.dumps(dict(base, LogonType=10, TargetUserName="alice")),
+            json.dumps(dict(base, LogonType="3", TargetUserName="dwm-ops")),
+            json.dumps(dict(base, LogonType=None, TargetUserName="bob")),
+        ]
+        filtered = [
+            json.dumps(dict(base, LogonType=5, IpAddress="-")),
+            json.dumps(dict(base, LogonType="0", TargetUserName="SYSTEM")),
+            json.dumps(dict(base, LogonType=4)),
+            json.dumps(dict(base, LogonType=9)),
+            json.dumps(dict(base, LogonType=3, TargetUserName="NT AUTHORITY\\SYSTEM")),
+            json.dumps(dict(base, LogonType=3, TargetUserName="LOCAL SERVICE")),
+            json.dumps(dict(base, LogonType=3, TargetUserName="NETWORK SERVICE")),
+            json.dumps(dict(base, LogonType=3, TargetUserName="ANONYMOUS LOGON")),
+            json.dumps(dict(base, LogonType=2, TargetUserName="DWM-1")),
+            json.dumps(dict(base, LogonType=2, TargetUserName="UMFD-0")),
+            json.dumps(dict(base, LogonType=3, TargetUserName="EDGE-HOST$")),
+            json.dumps(dict(base, LogonType=3, IpAddress="127.0.0.1")),
+            json.dumps(dict(base, LogonType=3, IpAddress="::1")),
+            json.dumps(dict(base, LogonType=3, IpAddress="::ffff:127.0.0.1")),
+            json.dumps(dict(base, LogonType=3, IpAddress="0.0.0.0")),
+            json.dumps(dict(base, LogonType=3, IpAddress="::")),
+        ]
+        bad_fields = [
+            json.dumps(dict(base, LogonType="bad")),
+            json.dumps(dict(base, LogonType=True)),
+            json.dumps(dict(base, LogonType="")),
+        ]
+        ssh_loopback = ["2026-03-01T10:00:00Z lab-ssh sshd[10]: Failed password for alice from 127.0.0.1 port 22 ssh2"]
+        result = analyze(kept + filtered + bad_fields + ssh_loopback, 1, diagnostics=d)
+        self.assertEqual((result["failed"], result["accepted"], result["skipped"]), (4, 0, len(filtered) + len(bad_fields)))
+        self.assertEqual(d.skips["Local or service Windows event"][0], len(filtered))
+        self.assertEqual(d.skips["Missing or invalid fields"][0], len(bad_fields))
+        self.assertNotIn("EDGE-HOST$", d.details(result))
+        self.assertNotIn("EDGE-HOST$", render(redact(result)))
+
     def test_desktop_version(self):
         version = next(line.split("=")[1] for line in (ROOT / "installer.iss").read_text().splitlines()
                        if line.startswith("AppVersion="))
