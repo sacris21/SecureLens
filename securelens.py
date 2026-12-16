@@ -1,20 +1,24 @@
 """Generate an offline authentication review dashboard or a machine-readable summary."""
 import argparse
+import gzip
+import io
 import ipaddress
 import json
 import os
 import re
 import webbrowser
+import zlib
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SAMPLE = ROOT / "examples" / "demo.log"
+MAX_DECOMPRESSED_BYTES = 100 * 1024 * 1024
 PATTERN = re.compile(
     r"^(\S+)\s+(\S+)\s+sshd(?:-session)?(?:\[\d+\])?: "
-    r"(Failed|Accepted) (?:password|publickey) for (?:invalid user )?"
-    r"(\S+) from ([0-9a-fA-F:.]+) port \d+\b"
+    r"(Failed|Accepted) (?:password|publickey|keyboard-interactive(?:/pam)?|gssapi-with-mic) "
+    r"for (?:invalid user )?(\S+) from ([0-9a-fA-F:.]+) port \d+\b"
 )
 
 
@@ -22,23 +26,58 @@ MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 CLASSIC = re.compile(r"^([A-Z][a-z]{2}) +(\d{1,2}) (\d{2}:\d{2}:\d{2}) (.*)$")
 
 
-def read_log(path):
-    """Stream local text, never silently merge identities with replacement characters."""
-    import io
-    with Path(path).open("rb") as source:
-        encoding = "utf-16" if source.peek(2)[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
-        nonempty = False
-        with io.TextIOWrapper(source, encoding=encoding) as stream:
-            try:
-                for line in stream:
-                    if "\0" in line:
-                        raise ValueError("Null characters found. Export text as UTF-8 or UTF-16 with BOM.")
-                    nonempty = nonempty or bool(line.strip())
-                    yield line
-            except UnicodeDecodeError:
-                raise ValueError("Invalid text. Use UTF-8 or UTF-16 with BOM.") from None
-        if not nonempty:
-            raise ValueError("Empty file. Choose a log containing events.")
+class _BoundedGzipReader(io.RawIOBase):
+    """Stream gzip data while enforcing a strict uncompressed byte ceiling."""
+
+    def __init__(self, gz, max_bytes):
+        self._gz = gz
+        self._max_bytes = max_bytes
+        self._seen = 0
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        limit = min(len(buffer), self._max_bytes - self._seen + 1)
+        try:
+            chunk = self._gz.read(limit)
+        except (gzip.BadGzipFile, EOFError, zlib.error):
+            raise ValueError("Invalid gzip file. Check that the archive is complete.") from None
+        if not chunk:
+            return 0
+        self._seen += len(chunk)
+        if self._seen > self._max_bytes:
+            raise ValueError("Decompressed log exceeds size limit. Analyze a smaller extract.")
+        buffer[:len(chunk)] = chunk
+        return len(chunk)
+
+
+def read_log(path, *, max_bytes=MAX_DECOMPRESSED_BYTES):
+    """Stream local text or .gz logs, never silently merging identities with replacement characters."""
+    with Path(path).open("rb") as raw:
+        is_gzip = raw.peek(2)[:2] == b"\x1f\x8b"
+        if is_gzip:
+            gz = gzip.GzipFile(fileobj=raw, mode="rb")
+        else:
+            gz = None
+        try:
+            source = io.BufferedReader(_BoundedGzipReader(gz, max_bytes)) if gz else raw
+            encoding = "utf-16" if source.peek(2)[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+            nonempty = False
+            with io.TextIOWrapper(source, encoding=encoding) as stream:
+                try:
+                    for line in stream:
+                        if "\0" in line:
+                            raise ValueError("Null characters found. Export text as UTF-8 or UTF-16 with BOM.")
+                        nonempty = nonempty or bool(line.strip())
+                        yield line
+                except UnicodeDecodeError:
+                    raise ValueError("Invalid text. Use UTF-8 or UTF-16 with BOM.") from None
+            if not nonempty:
+                raise ValueError("Empty file. Choose a log containing events.")
+        finally:
+            if gz is not None:
+                gz.close()
 
 
 def normalize(line, year, offset):
@@ -207,6 +246,26 @@ def redact(result):
     return result
 
 
+def render_csv(rows):
+    """Serialize summary rows to CSV while neutralizing spreadsheet formula prefixes."""
+    def cell(value):
+        text = str(value)
+        if re.match(r"^[\s\x00-\x1f]*[=+@-]", text):
+            text = "'" + text
+        return '"' + text.replace('"', '""') + '"'
+
+    header = "source,host,events,peak_failures,first_alert_utc,login_after_failures_utc,login_line"
+    lines = [header]
+    for row in rows:
+        first_time = row["first"]["time"] if row["first"] else ""
+        follow_time = row["follow"]["time"] if row["follow"] else ""
+        follow_line = row["follow"]["line"] if row["follow"] else ""
+        fields = (row["ip"], row["host"], row["count"], row["peak"],
+                  first_time, follow_time, follow_line)
+        lines.append(",".join(cell(field) for field in fields))
+    return "\r\n".join(lines) + "\r\n"
+
+
 def render(result):
     data = json.dumps(result, ensure_ascii=True).replace("<", r"\u003c")
     return (ROOT / "dashboard.html").read_text(encoding="utf8").replace("__REPORT__", data)
@@ -221,11 +280,12 @@ def main():
     parser.add_argument("--offset", help="fixed UTC offset, e.g. --offset=-05:00")
     parser.add_argument("--redact", action="store_true", help="replace IPs, hosts and logins")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--csv", action="store_true", help="export source summary as CSV")
     parser.add_argument("--open", action="store_true", help="open HTML in browser")
     parser.add_argument("-o", type=Path, help="new output file")
     args = parser.parse_args()
-    if min(args.threshold, args.window) < 1 or (args.json and args.open):
-        parser.error("Use positive limits and only open HTML")
+    if min(args.threshold, args.window) < 1 or (args.json and args.csv) or ((args.json or args.csv) and args.open):
+        parser.error("Use positive limits, choose one format, and only open HTML")
     try:
         result = analyze(read_log(args.log), args.threshold, args.window,
                              year=args.year, offset=args.offset)
@@ -237,8 +297,12 @@ def main():
         if args.json and not args.o:
             print(json.dumps(result, indent=2))
             return
+        if args.csv and not args.o:
+            print(render_csv(result["rows"]), end="")
+            return
         output = args.o or Path("report.html")
-        content = json.dumps(result, indent=2) if args.json else render(result)
+        content = (json.dumps(result, indent=2) if args.json else
+                   "\ufeff" + render_csv(result["rows"]) if args.csv else render(result))
         with open(output, "x", encoding="utf8",
                   opener=lambda path, flags: os.open(path, flags, 0o600)) as file:
             file.write(content)
