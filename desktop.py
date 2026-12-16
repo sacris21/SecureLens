@@ -3,7 +3,7 @@ import json
 import sys
 import webbrowser
 
-from securelens import read_log, Diagnostics, SAMPLE, analyze, redact, render
+from securelens import read_log, Diagnostics, SAMPLE, analyze, redact, render, render_csv
 
 if __name__ == "__main__" and sys.argv[1:] == ["--check-data"]:
     # Exercise both packaged resources without loading Tk or user files.
@@ -27,7 +27,7 @@ BG, PANEL, FG, MUTED, ACCENT = "#0b1626", "#162940", "#f0f7ff", "#b2c7dc", "#6ae
 class Desktop:
     def __init__(self, root):
         self.root = root
-        root.title("SecureLens  ·  0.3.1")
+        root.title("SecureLens  ·  0.3.2")
         root.geometry("1000x720")
         root.minsize(800, 620)
         root.configure(bg=BG)
@@ -41,6 +41,8 @@ class Desktop:
         style.map("TButton", background=[("active", "#acf7eb")])
         style.configure("TCheckbutton", background=BG, foreground=FG)
         style.map("TCheckbutton", background=[("active", BG)])
+        style.configure("TCombobox", fieldbackground=PANEL, background="#24405b", foreground=FG)
+        style.map("TCombobox", fieldbackground=[("readonly", PANEL)], foreground=[("readonly", FG)])
         header = self.line()
         self.label(header, "SecureLens", 23, ACCENT)
         self.label(header, "   /   Authentication review", 14)
@@ -59,10 +61,17 @@ class Desktop:
         self.button(status, "Coverage", self.show_coverage)
         self.stats = self.label(status, "", 11, ACCENT)
         toolbar = self.line()
-        self.query = self.field(toolbar, "Search", "", 22)
+        self.query = self.field(toolbar, "Search", "", 18)
         self.query.trace_add("write", self.filter_rows)
-        self.button(toolbar, "HTML / PDF", lambda: self.export(False))
-        self.button(toolbar, "JSON", lambda: self.export(True))
+        self.label(toolbar, "Status")
+        self.mode = tk.StringVar(value="All sources")
+        combo = ttk.Combobox(toolbar, textvariable=self.mode, state="readonly", width=20,
+                             values=("All sources", "Alerts only", "Success after failures"))
+        combo.pack(side="left", padx=4)
+        combo.bind("<<ComboboxSelected>>", self.filter_rows)
+        self.button(toolbar, "HTML / PDF", lambda: self.export("html"))
+        self.button(toolbar, "CSV", lambda: self.export("csv"))
+        self.button(toolbar, "JSON", lambda: self.export("json"))
         self.button(toolbar, "Clear", self.clear)
         root.bind("<Control-l>", self.clear)
         self.info = tk.Label(root, text="", bg=PANEL, fg=FG, justify="left",
@@ -70,9 +79,13 @@ class Desktop:
         self.info.pack(side="bottom", fill="x", padx=22, pady=16)
         table = self.line(True)
         cols = ("Source", "Host", "Events", "Peak", "Finding")
+        self.sort_col = None
+        self.sort_desc = True
+        self.visible_rows = []
         self.tree = ttk.Treeview(table, columns=cols, show="headings", selectmode="browse")
         for name, width in zip(cols, (200, 150, 70, 65, 225)):
-            self.tree.heading(name, text=name, anchor="w")
+            self.tree.heading(name, text=name, anchor="w",
+                              command=lambda col=name: self.sort_by(col))
             self.tree.column(name, width=width, minwidth=40)
         scroll = ttk.Scrollbar(table, command=self.tree.yview)
         scroll.pack(side="right", fill="y")
@@ -107,7 +120,7 @@ class Desktop:
         return var
 
     def open_file(self):
-        path = filedialog.askopenfilename(title="Open an SSH log or Windows JSONL file")
+        path = filedialog.askopenfilename(title="Open an SSH log, .gz archive or Windows JSONL file")
         if path:
             self.load(path)
 
@@ -128,8 +141,12 @@ class Desktop:
     def refresh(self):
         self.diagnostics = Diagnostics()
         self.result = None
+        self.visible_rows = []
+        self.sort_col = None
+        self.sort_desc = True
         self.stats.config(text="")
         self.query.set("")
+        self.mode.set("All sources")
         if self.path is None:
             self.info.config(text="Cleared. Open a log or try Example.")
             return
@@ -148,14 +165,42 @@ class Desktop:
                           f"     ·     {report['skipped']} skipped   ·   {self.diagnostics.summary(report)}")
         self.filter_rows()
 
+    def sort_by(self, col):
+        if self.sort_col == col:
+            self.sort_desc = not self.sort_desc
+        else:
+            self.sort_col = col
+            self.sort_desc = col in ("Events", "Peak", "Finding")
+        self.filter_rows()
+
     def filter_rows(self, *_):
         self.tree.delete(*self.tree.get_children())
+        self.visible_rows = []
         self.info.config(text="No results. Check the format, filter and time settings.")
         if not self.result:
             return
+        query = self.query.get().lower()
+        mode = self.mode.get()
+        indexed = []
         for i, row in enumerate(self.result["rows"]):
-            if self.query.get().lower() not in (row["ip"] + " " + row["host"]).lower():
+            if query not in (row["ip"] + " " + row["host"]).lower():
                 continue
+            if mode == "Alerts only" and not row["first"]:
+                continue
+            if mode == "Success after failures" and not row["follow"]:
+                continue
+            indexed.append((i, row))
+        if self.sort_col is not None:
+            key_map = {
+                "Source": lambda item: item[1]["ip"].lower(),
+                "Host": lambda item: item[1]["host"].lower(),
+                "Events": lambda item: item[1]["count"],
+                "Peak": lambda item: item[1]["peak"],
+                "Finding": lambda item: (2 if item[1]["follow"] else 1 if item[1]["first"] else 0, item[1]["peak"]),
+            }
+            indexed.sort(key=key_map[self.sort_col], reverse=self.sort_desc)
+        self.visible_rows = [row for _, row in indexed]
+        for i, row in indexed:
             status = ("Success after failures" if row["follow"] else
                       "Repeated failures" if row["first"] else "Below threshold")
             self.tree.insert("", "end", iid=str(i), values=(
@@ -182,21 +227,27 @@ class Desktop:
                          f"Exact username matches: {same} / {len(follow['evidence'])} failures. IPs can be shared.")
         self.info.config(text="\n".join(parts))
 
-    def export(self, as_json):
+    def export(self, kind):
         if not self.result:
             return
-        ext = ".json" if as_json else ".html"
-        path = filedialog.asksaveasfilename(title="Save all results", defaultextension=ext,
+        if kind == "csv" and not self.visible_rows:
+            return
+        ext = "." + kind
+        title = "Save filtered rows as CSV" if kind == "csv" else "Save all results"
+        path = filedialog.asksaveasfilename(title=title, defaultextension=ext,
                                            initialfile="SecureLens" + ext)
         if not path:
             return
         try:
             from pathlib import Path
             import os
+            payload = (json.dumps(self.result, indent=2) if kind == "json" else
+                       "\ufeff" + render_csv(self.visible_rows) if kind == "csv" else
+                       render(self.result))
             with open(path, "x", encoding="utf8",
                       opener=lambda p, flags: os.open(p, flags, 0o600)) as stream:
-                stream.write(json.dumps(self.result, indent=2) if as_json else render(self.result))
-            if not as_json:
+                stream.write(payload)
+            if kind == "html":
                 webbrowser.open(Path(path).resolve().as_uri())
         except FileExistsError:
             messagebox.showerror("File already exists", "Choose a new file name.")
