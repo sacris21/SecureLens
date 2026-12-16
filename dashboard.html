@@ -46,26 +46,32 @@ div.note{padding:6px 12px;font-size:11px}}
 #selection:empty{display:none}
 @media print{#selection{display:block;color:black}#selection:empty{display:none}}
 </style>
-<nav><header><b><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke="#78edd2" stroke-width="2.5"><path d="M16 2L30 7V16Q30 27 16 34Q2 27 2 16V7Z"/><circle cx="14" cy="15" r="5"/><path d="M18 19L23 24"/></svg>SecureLens</b><small>● &nbsp; OFFLINE REPORT</small></header></nav>
-<main><div class="flex controls"><button id="theme">Dark / light</button><button id="csv">Filtered CSV</button><button id="pdf">Print / Save PDF</button></div><h1>Authentication review</h1><p id="subtitle"></p>
+<nav><header><b><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke="#78edd2" stroke-width="2.5"><path d="M16 2L30 7V16Q30 27 16 34Q2 27 2 16V7Z"/><circle cx="14" cy="15" r="5"/><path d="M18 19L23 24"/></svg>SecureLens</b><small id="tag">● &nbsp; OFFLINE REPORT</small></header></nav>
+<main><div class="flex controls"><button id="lang">Español</button><button id="theme">Dark / light</button><button id="csv">Filtered CSV</button><button id="pdf">Print / Save PDF</button></div><h1 id="title">Authentication review</h1><p id="subtitle"></p>
 <section id="cards"></section>
-<div class="flex" id="plotTitle"><h2>Peak failures by source · top 10</h2><button id="reset">Reset filters</button></div>
+<div class="flex" id="plotTitle"><h2 id="plotHeading">Peak failures by source · top 10</h2><button id="reset">Reset filters</button></div>
 <aside id="chart" aria-label="Select a bar to filter by IP"></aside>
 <div class="flex"><h2 id="heading">Sources</h2>
 <input type="search" id="query" placeholder="Search IP or host" aria-label="Search IP or host">
 <select id="filter" aria-label="Filter by status"><option value="all">All sources</option><option value="alerts">Alerts only</option><option value="follow">Success after failures</option></select></div>
 <div id="selection" role="status"></div><aside id="rows"></aside>
-<footer>Open a row to inspect the evidence. Times are UTC. A successful login after failures can be legitimate. Verify the account and source before taking action.</footer></main>
+<footer id="footer">Open a row to inspect the evidence. Times are UTC. A successful login after failures can be legitimate. Verify the account and source before taking action.</footer></main>
 <script type="application/json" id="data">__REPORT__</script>
 <script>
 const byId=id=>document.getElementById(id);
 const report=JSON.parse(byId('data').textContent);
+const queryLang=typeof location!=='undefined'&&typeof URLSearchParams!=='undefined'?new URLSearchParams(location.search).get('lang'):'';
+const browserLang=typeof navigator!=='undefined'?(navigator.language||''):'';
+let es=(queryLang||browserLang).toLowerCase().startsWith('es');
+const t=(en,sp)=>es?sp:en;
 function add(parent,tag,text=''){
  const el=document.createElement(tag); el.textContent=text; parent.append(el); return el;
 }
-byId('subtitle').textContent='Flag a source after '+report.threshold+' failures within '+report.window+' seconds on the same host.';
-for(const [name,n] of [['Flagged sources',report.rows.filter(r=>r.first).length],['Failed logins',report.failed],['Accepted logins',report.accepted],['Skipped lines',report.skipped]]){
- const card=add(byId('cards'),'article');add(card,'span',name);add(card,'strong',n);
+function drawCards(){
+ byId('cards').replaceChildren();
+ for(const [name,n] of [[t('Flagged sources','Orígenes con alerta'),report.rows.filter(r=>r.first).length],[t('Failed logins','Accesos fallidos'),report.failed],[t('Accepted logins','Accesos correctos'),report.accepted],[t('Skipped lines','Líneas omitidas'),report.skipped]]){
+  const card=add(byId('cards'),'article');add(card,'span',name);add(card,'strong',n);
+ }
 }
 // Source selection is exact. Free text remains a partial search.
 function matchingRows(rows, selected, q, mode){
@@ -85,43 +91,70 @@ function reportCSV(rows){
  return [header,...rows.map(r=>[r.ip,r.host,r.count||0,r.peak,r.first?.time||'',r.follow?.time||'',r.follow?.line||''].map(cell).join(','))].join('\r\n')+'\r\n';
 }
 let selected=null,currentMatches=[];
+const topRows=[...report.rows].sort((a,b)=>b.peak-a.peak).slice(0,10);
+function drawChart(){
+ byId('chart').replaceChildren();
+ if(!topRows.length){add(byId('chart'),'p',t('No supported events','No hay eventos admitidos'));return}
+ for(const [i,r] of topRows.entries()){
+  const bar=add(byId('chart'),'button',r.peak);
+  bar.title=r.ip+' · '+r.host+' · '+r.peak+t(' failures',' fallos');
+  bar.setAttribute('aria-label',bar.title);
+  add(bar,'span').style.height=(65*r.peak/Math.max(1,topRows[0].peak))+'px';
+  add(bar,'code','#'+(i+1));
+  bar.onclick=()=>{selected=selected===r?null:r;byId('query').value='';byId('filter').value='all';display()};
+ }
+}
 function display(){
  const list=byId('rows'), q=byId('query').value.toLowerCase().trim(), mode=byId('filter').value;
  list.replaceChildren();
  const matches=currentMatches=matchingRows(report.rows,selected,q,mode);
  byId('csv').disabled=!matches.length;
- byId('selection').textContent=selected ? 'Selected source · '+selected.ip+' on '+selected.host :
-  q ? 'Search · '+q : '';
+ byId('selection').textContent=selected ? t('Selected source · ','Origen seleccionado · ')+selected.ip+t(' on ',' en ')+selected.host :
+  q ? t('Search · ','Búsqueda · ')+q : '';
  for(const [index,bar] of [...byId('chart').querySelectorAll('button')].entries()){
   bar.setAttribute('aria-pressed',String(topRows[index]===selected));
  }
- byId('heading').textContent='Sources ('+matches.length+')';
- if(!matches.length)add(list,'div',report.rows.length?'No matching sources.':'No supported events. Check the timestamp and log format.').className='note';
+ byId('heading').textContent=t('Sources (','Orígenes (')+matches.length+')';
+ if(!matches.length)add(list,'div',report.rows.length?t('No matching sources.','No hay orígenes que coincidan.'):t('No supported events. Check the timestamp and log format.','No hay eventos admitidos. Revisa la fecha y el formato del registro.')).className='note';
  for(const r of matches){
  const row=add(list,'details'), summary=add(row,'summary');
  add(summary,'code',r.ip);add(summary,'span',r.host);
- const peak=add(summary,'span','Peak '+r.peak);
+ const peak=add(summary,'span',t('Peak ','Pico ')+r.peak);
  add(add(peak,'i'),'u').style.width=Math.min(100,r.peak/report.threshold*100)+'%';
- add(summary,'em',r.follow?'Success after failures':r.first?'Repeated failures':'Below threshold').className=r.follow?'high':r.first?'warn':'';
+ add(summary,'em',r.follow?t('Success after failures','Acceso tras fallos'):r.first?t('Repeated failures','Fallos repetidos'):t('Below threshold','Bajo el umbral')).className=r.follow?'high':r.first?'warn':'';
  add(summary,'b','+');
- const note=add(row,'div',r.count+' events. Peak counts failed logins in one window.');note.className='note';
- if(r.first)add(note,'div','First alert at '+r.first.time+' · Log lines '+r.first.evidence.join(', '));
- if(r.follow)add(note,'div','Accepted login for '+r.follow.user+' at '+r.follow.time+' · Line '+r.follow.line+' · Preceding failures on lines '+r.follow.evidence.join(', '));
+ const note=add(row,'div',r.count+t(' events. Peak counts failed logins in one window.',' eventos. El pico indica el máximo de fallos en un intervalo.'));note.className='note';
+ if(r.first)add(note,'div',t('First alert at ','Primera alerta a las ')+r.first.time+t(' · Log lines ',' · Líneas ')+r.first.evidence.join(', '));
+ if(r.follow)add(note,'div',t('Accepted login for ','Acceso correcto de ')+r.follow.user+t(' at ',' a las ')+r.follow.time+t(' · Line ',' · Línea ')+r.follow.line+t(' · Preceding failures on lines ',' · Fallos previos en líneas ')+r.follow.evidence.join(', '));
  }
 }
+function applyLanguage(){
+ if(document.documentElement)document.documentElement.lang=es?'es':'en';
+ document.title=t('SecureLens · Authentication review','SecureLens · Revisión de accesos');
+ byId('tag').textContent=t('● \u00a0 OFFLINE REPORT','● \u00a0 INFORME SIN CONEXIÓN');
+ byId('lang').textContent=t('Español','English');
+ byId('theme').textContent=t('Dark / light','Oscuro / claro');
+ byId('csv').textContent=t('Filtered CSV','CSV filtrado');
+ byId('pdf').textContent=t('Print / Save PDF','Imprimir / Guardar PDF');
+ byId('title').textContent=t('Authentication review','Revisión de accesos');
+ byId('subtitle').textContent=t('Flag a source after '+report.threshold+' failures within '+report.window+' seconds on the same host.','Marca un origen tras '+report.threshold+' fallos en '+report.window+' segundos en el mismo equipo.');
+ byId('plotHeading').textContent=t('Peak failures by source · top 10','Pico de fallos por origen · top 10');
+ byId('reset').textContent=t('Reset filters','Quitar filtros');
+ byId('chart').setAttribute('aria-label',t('Select a bar to filter by IP','Selecciona una barra para filtrar por IP'));
+ byId('query').placeholder=t('Search IP or host','Buscar IP o equipo');
+ byId('query').setAttribute('aria-label',t('Search IP or host','Buscar IP o equipo'));
+ byId('filter').setAttribute('aria-label',t('Filter by status','Filtrar por estado'));
+ const optionLabels={all:t('All sources','Todos los orígenes'),alerts:t('Alerts only','Solo alertas'),follow:t('Success after failures','Acceso tras fallos')};
+ for(const opt of byId('filter').children||[])if(optionLabels[opt.value])opt.textContent=optionLabels[opt.value];
+ byId('footer').textContent=t('Open a row to inspect the evidence. Times are UTC. A successful login after failures can be legitimate. Verify the account and source before taking action.','Abre una fila para inspeccionar las evidencias. Las horas están en UTC. Un acceso correcto tras varios fallos puede ser legítimo. Comprueba la cuenta y el origen antes de actuar.');
+ drawCards();
+ drawChart();
+ display();
+}
+byId('lang').onclick=()=>{es=!es;applyLanguage()};
 byId('theme').onclick=()=>document.body.classList.toggle('dark');
 if(matchMedia('(prefers-color-scheme: dark)').matches) document.body.classList.add('dark');
 byId('reset').onclick=()=>{selected=null;byId('query').value='';byId('filter').value='all';display()};
-const topRows=[...report.rows].sort((a,b)=>b.peak-a.peak).slice(0,10);
-if(!topRows.length) add(byId('chart'),'p','No supported events');
-for(const [i,r] of topRows.entries()){
- const bar=add(byId('chart'),'button',r.peak);
- bar.title=r.ip+' · '+r.host+' · '+r.peak+' failures';
- bar.setAttribute('aria-label',bar.title);
- add(bar,'span').style.height=(65*r.peak/Math.max(1,topRows[0].peak))+'px';
- add(bar,'code','#'+(i+1));
- bar.onclick=()=>{selected=selected===r?null:r;byId('query').value='';byId('filter').value='all';display()};
-}
 let collapsed=[];
 window.addEventListener('beforeprint',()=>{
  collapsed=[...document.querySelectorAll('details:not([open])')];
@@ -137,5 +170,5 @@ byId('csv').onclick=()=>{
  a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
 };
-byId('query').oninput=()=>{selected=null;display()};byId('filter').onchange=display;display();
+byId('query').oninput=()=>{selected=null;display()};byId('filter').onchange=display;applyLanguage();
 </script></html>
