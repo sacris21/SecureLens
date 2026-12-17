@@ -293,3 +293,47 @@ test('a local file identical to the SSH example receives no exercise hints',asyn
  assert.equal(get('comparison').children.length,2);
  assert.doesNotMatch(JSON.stringify(get('comparison')),/SSH login on line 8/);
 });
+
+test('privacy defaults survive checkbox changes during a pending file read',async()=>{
+ const {ui,get}=mockUI();
+ let finish;
+ const pending=ui.load({size:win.length,arrayBuffer:()=>new Promise(resolve=>{finish=resolve})});
+ get('private').checked=false;
+ get('private').onchange();
+ finish(Buffer.from(win));
+ await pending;
+ assert.equal(get('private').checked,true);
+ assert.equal(vm.runInContext('data.redacted',ui),true);
+ assert.doesNotMatch(JSON.stringify(get('rows')),/learner/);
+});
+
+for(const lang of ['es','en'])test('local report export consent '+lang,async()=>{
+ const {ui,get}=mockUI('?lang='+lang);
+ const downloads=[],prompts=[];
+ let prints=0,allow=false;
+ ui.window.confirm=message=>{prompts.push(message);return allow};
+ ui.window.print=()=>prints++;
+ ui.Blob=Blob;
+ ui.URL={createObjectURL:()=> 'blob:test'};
+ ui.setTimeout=()=>{};
+ const create=ui.document.createElement;
+ ui.document.createElement=tag=>tag==='a'?{click(){downloads.push(this.download)}}:create(tag);
+ const exportAll=()=>{for(const id of ['csv','json','pdf'])get(id).onclick()};
+ await ui.load({size:win.length,arrayBuffer:async()=>Buffer.from(win)});
+ exportAll();
+ assert.deepEqual(downloads,['SecureLens-filtered-redacted.csv','SecureLens-redacted.json']);
+ assert.equal(prints,1);
+ assert.equal(prompts.length,0);
+ get('private').checked=false;
+ get('private').onchange();
+ exportAll();
+ assert.equal(prompts.length,3);
+ for(const message of prompts)assert.match(message,lang==='es'?/identificadores visibles/:/visible identifiers/);
+ assert.equal(downloads.length,2);
+ assert.equal(prints,1);
+ allow=true;
+ exportAll();
+ assert.equal(prompts.length,6);
+ assert.deepEqual(downloads.slice(2),['SecureLens-filtered.csv','SecureLens.json']);
+ assert.equal(prints,2);
+});

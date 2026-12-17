@@ -42,6 +42,10 @@ Expand a flagged source to see the events leading to the first qualifying login 
 **Guía rápida en español** — pulsa *Descargar la aplicación sin conexión* y abre el HTML guardado. Prueba los ejemplos SSH y Windows. Selecciona una barra para revisar ese equipo y esa IP. El CSV incluye todas las filas filtradas, el JSON conserva el análisis completo y el PDF muestra la página actual. Comprueba los accesos con el responsable del sistema antes de interpretar una alerta como una intrusión.
 
 
+**Before sharing a local file report.** With identifiers visible, the web app asks before each CSV, JSON or Print / PDF action. Cancel and select **Hide identifiers** to redact the report. Browser print shortcuts bypass this prompt. Check the preview and timestamps. Built-in samples skip the prompt.
+
+**Antes de compartir un informe de un archivo local.** Si hay identificadores visibles, la web pide confirmación cada vez que usas CSV, JSON o Imprimir / PDF. Cancela y activa **Ocultar identificadores** para ocultarlos. Los atajos de impresión del navegador omiten el aviso. Revisa la vista previa y las horas. Los ejemplos integrados no muestran el aviso.
+
 Open **docs/analyze.html** offline or use the links above. Choose a UTF-8 file or a UTF-16 file with a byte order mark (LE or BE), or drag it into the panel. The page processes it in memory without uploading the log. Use Try sample to explore the included data. Identifiers are hidden by default for each new file. Clear drops the current results. The JSON export contains every source, including those outside the current filter. Printing includes the current page of up to 30 sources and overall totals.
 
 The browser accepts ISO 8601 timestamps with T and an explicit zone for OpenSSH, and Windows JSONL as described below. It skips unsupported lines, lines longer than 16,384 characters and fields over 512 characters. Use the Python version for classic syslog or files over 5 MiB or 50,000 lines. Time and line numbers remain in redacted reports.
