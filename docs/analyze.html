@@ -476,6 +476,8 @@ async function load(file){
   const bytes=await file.arrayBuffer();
   if(token!==sequence)return;
   raw=decodeLog(bytes);
+  // A checkbox change while reading must not reveal a newly opened file.
+  $('private').checked=true;
  }catch(e){
   if(token===sequence){error=['empty','binary'].includes(e.message)?e.message:'read';render()}
   return;
@@ -492,8 +494,13 @@ function language(){
 $('large').onclick=()=>{clear();sample=true;raw=largeSample();calculate()};
 $('win').onclick=()=>{clear();sample=true;raw=windowsExample;$('threshold').value=2;calculate()};
 $('reset').onclick=()=>{reset();render()};
+function allowExport(){
+ return data.redacted||sample||window.confirm(t(
+  'El informe contiene identificadores visibles. Para ocultarlos, cancela y activa «Ocultar identificadores». ¿Continuar?',
+  'The report contains visible identifiers. To hide them, cancel and select “Hide identifiers”. Continue?'));
+}
 $('csv').onclick=()=>{
- if(!data||!filtered.length)return;
+ if(!data||!filtered.length||!allowExport())return;
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob(['\uFEFF',reportCSV(filtered)],{type:'text/csv;charset=utf-8'}));
  a.download=data.redacted?'SecureLens-filtered-redacted.csv':'SecureLens-filtered.csv';
@@ -511,7 +518,7 @@ $('lang').onclick=()=>{en=!en;language()};
 $('search').oninput=$('filter').onchange=()=>{selected=null;page=0;render()};
 $('next').onclick=()=>{page++;render()};$('prev').onclick=()=>{page--;render()};
 $('json').onclick=()=>{
- if(!data)return;
+ if(!data||!allowExport())return;
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
  a.download=data.redacted?'SecureLens-redacted.json':'SecureLens.json';a.click();
@@ -520,7 +527,7 @@ $('json').onclick=()=>{
 let closed=[];
 window.onbeforeprint=()=>{closed=[...$('rows').querySelectorAll('details:not([open])')];closed.forEach(e=>e.open=true)};
 window.onafterprint=()=>closed.forEach(e=>e.open=false);
-$('pdf').onclick=()=>window.print();
+$('pdf').onclick=()=>{if(data&&allowExport())window.print()};
 language();
 const demo=new URLSearchParams(location.search).get('sample');
 if(demo==='large') $('large').click();
