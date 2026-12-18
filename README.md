@@ -42,6 +42,10 @@ Expand a flagged source to see the events leading to the first qualifying login 
 **Guía rápida en español** — pulsa *Descargar la aplicación sin conexión* y abre el HTML guardado. Prueba los ejemplos SSH y Windows. Selecciona una barra para revisar ese equipo y esa IP. El CSV incluye todas las filas filtradas, el JSON conserva el análisis completo y el PDF muestra la página actual. Comprueba los accesos con el responsable del sistema antes de interpretar una alerta como una intrusión.
 
 
+**Check the export counts.** Open the [large example](https://sacris21.github.io/SecureLens/analyze.html?sample=large&lang=en) and select **Login after failures**. CSV includes 250 matches, JSON includes all 500 sources and PDF shows 30 on the first page. Select JSON to see the warning and cancel. Filters do not remove sources from JSON, even when there are no matches.
+
+**Comprueba las cantidades antes de exportar.** Abre el [ejemplo grande](https://sacris21.github.io/SecureLens/analyze.html?sample=large&lang=es) y elige **Acceso tras fallos**. El CSV incluye 250 coincidencias, el JSON las 500 fuentes y el PDF muestra 30 en la primera página. Pulsa **Exportar JSON** y cancela el aviso. El JSON conserva todas las fuentes aunque el filtro no encuentre ninguna.
+
 **Before sharing a local file report.** With identifiers visible, the web app asks before each CSV, JSON or Print / PDF action. Cancel and select **Hide identifiers** to redact the report. Browser print shortcuts bypass this prompt. Check the preview and timestamps. Built-in samples skip the prompt.
 
 **Antes de compartir un informe de un archivo local.** Si hay identificadores visibles, la web pide confirmación cada vez que usas CSV, JSON o Imprimir / PDF. Cancela y activa **Ocultar identificadores** para ocultarlos. Los atajos de impresión del navegador omiten el aviso. Revisa la vista previa y las horas. Los ejemplos integrados no muestran el aviso.

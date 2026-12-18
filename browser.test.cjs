@@ -337,3 +337,38 @@ for(const lang of ['es','en'])test('local report export consent '+lang,async()=>
  assert.deepEqual(downloads.slice(2),['SecureLens-filtered.csv','SecureLens.json']);
  assert.equal(prints,2);
 });
+
+test('export scope follows pages, filters, language and clearing',()=>{
+ const {ui,get}=mockUI();
+ get('large').onclick();
+ const scope=()=>get('scope').textContent;
+ assert.match(scope(),/CSV.*500.*JSON.*500.*PDF.*30/);
+ get('filter').value='login';
+ get('filter').onchange();
+ for(let i=0;i<8;i++)get('next').onclick();
+ assert.match(scope(),/CSV.*250.*JSON.*500.*PDF.*10/);
+ get('lang').onclick();
+ assert.match(scope(),/all sources/);
+ get('search').value='no-match';
+ get('search').oninput();
+ assert.match(scope(),/CSV.*0.*JSON.*500.*PDF.*0/);
+ assert.equal(get('csv').disabled,true);
+ get('clear').onclick();
+ assert.equal(scope(),'');
+});
+
+for(const lang of ['en','es'])test('JSON warns about excluded sources in '+lang,()=>{
+ const {ui,get}=mockUI('?lang='+lang);
+ get('sample').onclick();
+ const messages=[];
+ ui.window.confirm=msg=>{messages.push(msg);return false};
+ get('search').value='no-match';
+ get('search').oninput();
+ get('json').onclick();
+ assert.match(messages[0],/7.*0/);
+ assert.match(messages[0],lang==='es'?/fuentes/:/sources/);
+ get('search').value='source-1';
+ get('search').oninput();
+ get('json').onclick();
+ assert.match(messages[1],/7.*1/);
+});
