@@ -43,7 +43,7 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 #toolbar input{width:168px}
 #offline{font-size:14px;text-decoration:underline;text-underline-offset:4px}
 #guide{border-left:3px solid #78e5d1;padding-left:14px}
-@media print{#insights,#offline,#help,#guide{display:none}#toolbar{display:block}}
+@media print{#scope,#insights,#offline,#help,#guide{display:none}#toolbar{display:block}}
 .trail{margin:12px 16px 18px;padding:0 0 0 16px;border-left:2px solid #476982;list-style:none}
 .trail li{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:5px 0;font:13px/1.6 ui-monospace,monospace}
 .trail li::before{content:"";width:10px;height:10px;border-radius:50%;background:#ffcf8c;margin-left:-22px}
@@ -114,6 +114,7 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <button class="push" id="csv" data-en="Filtered CSV">CSV filtrado</button>
 <button id="json" data-en="Export JSON">Exportar JSON</button>
 <button id="pdf" data-en="Print page / PDF">Imprimir página / PDF</button></div>
+<p id="scope" role="status"></p>
 <div id="rows"></div>
 <div id="paging" class="flex"><button id="prev" data-en="Previous">Anterior</button><span id="page"></span><button id="next" data-en="Next">Siguiente</button></div></div>
 <footer data-en="Times in UTC · Open a row to inspect evidence. Review skipped lines before drawing conclusions.">Horas en UTC · Abre una fila para consultar las evidencias. Revisa las líneas omitidas antes de sacar conclusiones.</footer>
@@ -377,6 +378,7 @@ function drawCoverage(d){
 function render(){
  drawCoverage(data);
  drawComparison();
+ $('scope').textContent='';
  filtered=[];$('bars').replaceChildren();$('guide').textContent='';
  $('rows').replaceChildren();$('cards').replaceChildren();$('report').hidden=!data;
  $('status').className=error?'error':'';
@@ -423,12 +425,16 @@ function render(){
  matches.some(r=>r.first)?t('Contrasta los fallos con los horarios previstos y revisa las líneas originales.','Compare failures with expected activity and review the original lines.'):
  matches.length?t('Ningún origen visible supera o alcanza el umbral. Revisa las líneas omitidas.','No visible source meets the threshold. Review skipped lines.'):'';
 
+ const visible=matches.slice(page*30,page*30+30);
+ $('scope').textContent=t('CSV filtrado','Filtered CSV')+' ('+matches.length+') · JSON '+
+  t('con todas las fuentes','with all sources')+' ('+d.rows.length+') · PDF '+
+  t('de esta página','for this page')+' ('+visible.length+')';
  total=Math.ceil(matches.length/30);
  $('paging').hidden=total<2;$('prev').disabled=!page;$('next').disabled=page+1>=total;
  $('page').textContent=(page+1)+' / '+total;
  if(!matches.length)add($('rows'),'p',d.rows.length?t('No hay coincidencias.','No matches.'):
   t('No se reconoció ningún evento. Revisa el formato y la zona horaria.','No supported events. Check format and timezone.'));
- for(const r of matches.slice(page*30,page*30+30)){
+ for(const r of visible){
   const box=add($('rows'),'details'),line=add(box,'summary');
   add(line,'code',r.ip);add(line,'span',r.host);add(line,'span',t('Pico ','Peak ')+r.peak);
   add(line,'em',r.follow?t('Acceso tras fallos','Login after failures'):r.first?t('Fallos repetidos','Repeated failures'):t('Bajo el umbral','Below threshold')).className=r.follow?'high':r.first?'warn':'';
@@ -494,10 +500,15 @@ function language(){
 $('large').onclick=()=>{clear();sample=true;raw=largeSample();calculate()};
 $('win').onclick=()=>{clear();sample=true;raw=windowsExample;$('threshold').value=2;calculate()};
 $('reset').onclick=()=>{reset();render()};
-function allowExport(){
- return data.redacted||sample||window.confirm(t(
-  'El informe contiene identificadores visibles. Para ocultarlos, cancela y activa «Ocultar identificadores». ¿Continuar?',
-  'The report contains visible identifiers. To hide them, cancel and select “Hide identifiers”. Continue?'));
+function allowExport(fullReport=false){
+ const warnings=[];
+ if(fullReport&&filtered.length<data.rows.length)warnings.push(t(
+  'El JSON incluye todas las fuentes ('+data.rows.length+'). Coinciden con el filtro '+filtered.length+'. Para guardar solo las coincidencias, cancela y usa CSV filtrado.',
+  'JSON includes all sources ('+data.rows.length+'). Matching the filter: '+filtered.length+'. For matches only, cancel and use Filtered CSV.'));
+ if(!data.redacted&&!sample)warnings.push(t(
+  'El informe contiene identificadores visibles. Para ocultarlos, cancela y activa «Ocultar identificadores».',
+  'The report contains visible identifiers. To hide them, cancel and select “Hide identifiers”.'));
+ return !warnings.length||window.confirm([...warnings,t('¿Continuar?','Continue?')].join('\n\n'));
 }
 $('csv').onclick=()=>{
  if(!data||!filtered.length||!allowExport())return;
@@ -518,7 +529,7 @@ $('lang').onclick=()=>{en=!en;language()};
 $('search').oninput=$('filter').onchange=()=>{selected=null;page=0;render()};
 $('next').onclick=()=>{page++;render()};$('prev').onclick=()=>{page--;render()};
 $('json').onclick=()=>{
- if(!data||!allowExport())return;
+ if(!data||!allowExport(true))return;
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
  a.download=data.redacted?'SecureLens-redacted.json':'SecureLens.json';a.click();
