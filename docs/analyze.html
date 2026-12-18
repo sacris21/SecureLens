@@ -43,7 +43,8 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 #toolbar input{width:168px}
 #offline{font-size:14px;text-decoration:underline;text-underline-offset:4px}
 #guide{border-left:3px solid #78e5d1;padding-left:14px}
-@media print{#scope,#insights,#offline,#help,#guide{display:none}#toolbar{display:block}}
+#printScope{display:none}
+@media print{#printScope{display:block;font-weight:bold}#count,#scope,#insights,#offline,#help,#guide{display:none}#toolbar{display:block}}
 .trail{margin:12px 16px 18px;padding:0 0 0 16px;border-left:2px solid #476982;list-style:none}
 .trail li{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:5px 0;font:13px/1.6 ui-monospace,monospace}
 .trail li::before{content:"";width:10px;height:10px;border-radius:50%;background:#ffcf8c;margin-left:-22px}
@@ -87,6 +88,7 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <p data-en="Groups combine accounts sharing a host and IP. A login after failures can be legitimate. Hidden identifiers are replaced with labels, but times and line numbers remain. JSON includes all sources. Print shows only the current page.">Se agrupan las cuentas que comparten equipo e IP. Un acceso tras varios fallos puede ser legítimo. Al ocultar identificadores se conservan horas y números de línea. El JSON incluye todas las fuentes. La impresión recoge solo la página visible.</p></details>
 <p id="status" role="status"></p>
 <div id="report" hidden>
+<p id="printScope"></p>
 <div id="cards"></div>
 <details id="coverage" hidden>
 <summary id="coverage-summary"></summary>
@@ -378,7 +380,7 @@ function drawCoverage(d){
 function render(){
  drawCoverage(data);
  drawComparison();
- $('scope').textContent='';
+ $('scope').textContent='';$('printScope').textContent='';
  filtered=[];$('bars').replaceChildren();$('guide').textContent='';
  $('rows').replaceChildren();$('cards').replaceChildren();$('report').hidden=!data;
  $('status').className=error?'error':'';
@@ -425,7 +427,8 @@ function render(){
  matches.some(r=>r.first)?t('Contrasta los fallos con los horarios previstos y revisa las líneas originales.','Compare failures with expected activity and review the original lines.'):
  matches.length?t('Ningún origen visible supera o alcanza el umbral. Revisa las líneas omitidas.','No visible source meets the threshold. Review skipped lines.'):'';
 
- const visible=matches.slice(page*30,page*30+30);
+ const start=page*30;
+ const visible=matches.slice(start,start+30);
  $('scope').textContent=t('CSV filtrado','Filtered CSV')+' ('+matches.length+') · JSON '+
   t('con todas las fuentes','with all sources')+' ('+d.rows.length+') · PDF '+
   t('de esta página','for this page')+' ('+visible.length+')';
@@ -434,6 +437,13 @@ function render(){
  $('page').textContent=(page+1)+' / '+total;
  if(!matches.length)add($('rows'),'p',d.rows.length?t('No hay coincidencias.','No matches.'):
   t('No se reconoció ningún evento. Revisa el formato y la zona horaria.','No supported events. Check format and timezone.'));
+ const range=(start+1)+'–'+(start+visible.length);
+ $('printScope').textContent=t('Totales del archivo completo','Totals for the entire file')+
+  ' ('+d.rows.length+t(' fuentes',' sources')+'). '+
+  (matches.length?
+   t('Filas impresas ','Printed rows ')+range+t(' de ',' of ')+matches.length+
+   t(' coincidencias · Página de resultados ',' matches · Results page ')+$('page').textContent:
+   t('Filas impresas y coincidencias','Printed rows and matches')+' (0).');
  for(const r of visible){
   const box=add($('rows'),'details'),line=add(box,'summary');
   add(line,'code',r.ip);add(line,'span',r.host);add(line,'span',t('Pico ','Peak ')+r.peak);
