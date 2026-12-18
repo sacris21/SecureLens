@@ -46,6 +46,10 @@ Expand a flagged source to see the events leading to the first qualifying login 
 
 **Comprueba las cantidades antes de exportar.** Abre el [ejemplo grande](https://sacris21.github.io/SecureLens/analyze.html?sample=large&lang=es) y elige **Acceso tras fallos**. El CSV incluye 250 coincidencias, el JSON las 500 fuentes y el PDF muestra 30 en la primera página. Pulsa **Exportar JSON** y cancela el aviso. El JSON conserva todas las fuentes aunque el filtro no encuentre ninguna.
 
+**Read a partial PDF.** With the same filter, go to the last results page and open print preview. The summary covers all 500 sources. The PDF includes rows 241–250 of 250 matches (results page 9 of 9). The results page number is independent of paper pagination. The heading omits your search text.
+
+**Cómo leer un PDF parcial.** Con el mismo filtro, ve a la última página de resultados y abre la vista previa de impresión. El resumen abarca las 500 fuentes. El PDF incluye las filas 241–250 de 250 coincidencias (página de resultados 9 de 9). La numeración de resultados es independiente de las hojas impresas. El encabezado omite el texto de búsqueda.
+
 **Before sharing a local file report.** With identifiers visible, the web app asks before each CSV, JSON or Print / PDF action. Cancel and select **Hide identifiers** to redact the report. Browser print shortcuts bypass this prompt. Check the preview and timestamps. Built-in samples skip the prompt.
 
 **Antes de compartir un informe de un archivo local.** Si hay identificadores visibles, la web pide confirmación cada vez que usas CSV, JSON o Imprimir / PDF. Cancela y activa **Ocultar identificadores** para ocultarlos. Los atajos de impresión del navegador omiten el aviso. Revisa la vista previa y las horas. Los ejemplos integrados no muestran el aviso.

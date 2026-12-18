@@ -372,3 +372,23 @@ for(const lang of ['en','es'])test('JSON warns about excluded sources in '+lang,
  get('json').onclick();
  assert.match(messages[1],/7.*1/);
 });
+
+for(const lang of ['es','en'])test('print summary distinguishes global totals from the current slice in '+lang,()=>{
+ const {get}=mockUI('?lang='+lang);
+ const scope=()=>get('printScope').textContent;
+ get('large').onclick();
+ assert.match(scope(),/500.*1–30.*500.*1 \/ 17/);
+ get('filter').value='login';
+ get('filter').onchange();
+ for(let i=0;i<8;i++)get('next').onclick();
+ assert.match(scope(),/500.*241–250.*250.*9 \/ 9/);
+ assert.match(scope(),lang==='es'?/Totales/:/Totals/);
+ get('lang').onclick();
+ assert.match(scope(),lang==='es'?/Totals/:/Totales/);
+ get('search').value='private-query';
+ get('search').oninput();
+ assert.match(scope(),/500.*0/);
+ assert.doesNotMatch(scope(),/private-query|1 \/ 0|241–250/);
+ get('clear').onclick();
+ assert.equal(scope(),'');
+});
