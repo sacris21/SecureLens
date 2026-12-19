@@ -434,3 +434,42 @@ test('a rejected drop cancels an earlier read and clears on reset',async()=>{
  get('clear').onclick();
  assert.equal(get('status').textContent,'');
 });
+
+for(const lang of ['es','en'])test('print shortcuts cannot reuse consent for visible local identifiers '+lang,async()=>{
+ const {ui,get}=mockUI('?lang='+lang);
+ const main=get('analysis');
+ main.setAttribute=(key,val)=>{if(key==='data-print')main.mode=val};
+ get('rows').querySelectorAll=()=>[];
+ const shortcut=()=>{
+  ui.window.onbeforeprint();
+  const mode=main.mode;
+  ui.window.onafterprint();
+  return mode;
+ };
+ const file={size:win.length,arrayBuffer:async()=>Buffer.from(win)};
+ await ui.load(file);
+ assert.equal(shortcut(),'show');
+ get('private').checked=false;
+ get('private').onchange();
+ assert.equal(shortcut(),'guard');
+ const printed=[];
+ ui.window.print=()=>printed.push(shortcut());
+ ui.window.confirm=()=>false;
+ get('pdf').onclick();
+ assert.deepEqual(printed,[]);
+ ui.window.confirm=()=>true;
+ get('pdf').onclick();
+ assert.deepEqual(printed,['show']);
+ assert.equal(shortcut(),'guard');
+ ui.window.print=()=>{throw Error('print failed')};
+ assert.throws(()=>get('pdf').onclick(),/print failed/);
+ assert.equal(shortcut(),'guard');
+ get('lang').onclick();
+ assert.equal(shortcut(),'guard');
+ get('win').onclick();
+ get('private').checked=false;
+ get('private').onchange();
+ assert.equal(shortcut(),'show');
+ assert.match(html,/@media print\s*\{\s*#analysis\[data-print="guard"\]\s*\{display:none!important\}/);
+ assert.match(html,/#analysis\[data-print="guard"\] \+ #printNotice\{display:block\}/);
+});
