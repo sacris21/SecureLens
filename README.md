@@ -54,6 +54,10 @@ Expand a flagged source to see the events leading to the first qualifying login 
 
 **Antes de compartir un informe de un archivo local.** Si hay identificadores visibles, la web pide confirmación cada vez que usas CSV, JSON o Imprimir / PDF. Cancela y activa **Ocultar identificadores** para ocultarlos. Los atajos de impresión del navegador omiten el aviso. Revisa la vista previa y las horas. Los ejemplos integrados no muestran el aviso.
 
+**One log at a time.** Drop [demo.log](examples/demo.log) and [windows.jsonl](windows.jsonl) together into the web panel. The page now reports two files and reads neither. It clears the previous report, cancels any pending result and restores the default settings. Drop one file to continue.
+
+**Un registro cada vez.** Suelta [demo.log](examples/demo.log) y [windows.jsonl](windows.jsonl) juntos en el panel web. Verás un aviso de dos archivos. La página no lee ninguno, borra el informe anterior, descarta los resultados pendientes y recupera los ajustes iniciales. Suelta un solo archivo para continuar.
+
 Open **docs/analyze.html** offline or use the links above. Choose a UTF-8 file or a UTF-16 file with a byte order mark (LE or BE), or drag it into the panel. The page processes it in memory without uploading the log. Use Try sample to explore the included data. Identifiers are hidden by default for each new file. Clear drops the current results. The JSON export contains every source, including those outside the current filter. Printing includes the current page of up to 30 sources and overall totals.
 
 The browser accepts ISO 8601 timestamps with T and an explicit zone for OpenSSH, and Windows JSONL as described below. It skips unsupported lines, lines longer than 16,384 characters and fields over 512 characters. Use the Python version for classic syslog or files over 5 MiB or 50,000 lines. Time and line numbers remain in redacted reports.

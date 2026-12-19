@@ -392,3 +392,45 @@ for(const lang of ['es','en'])test('print summary distinguishes global totals fr
  get('clear').onclick();
  assert.equal(scope(),'');
 });
+
+for(const lang of ['es','en'])test('multiple dropped logs never produce a partial report in '+lang,async()=>{
+ const {ui,get}=mockUI('?lang='+lang);
+ const panel=get('drop');
+ panel.classList={remove(){}};
+ let reads=0;
+ const file={name:'private-name.log',size:win.length,arrayBuffer:async()=>{reads++;return Buffer.from(win)}};
+ const drop=files=>panel.ondrop({preventDefault(){},dataTransfer:{files}});
+ get('sample').onclick();
+ get('private').checked=false;
+ get('private').onchange();
+ await drop([file,file]);
+ assert.equal(reads,0);
+ assert.equal(get('report').hidden,true);
+ assert.equal(get('private').checked,true);
+ assert.equal(get('rows').children.length,0);
+ assert.equal(get('scope').textContent,'');
+ assert.equal(get('status').className,'error');
+ assert.match(get('status').textContent,lang==='es'?/2 archivos/:/2 files/);
+ get('lang').onclick();
+ assert.match(get('status').textContent,lang==='es'?/2 files/:/2 archivos/);
+ assert.doesNotMatch(get('status').textContent,/private-name/);
+ await drop([file]);
+ assert.equal(reads,1);
+ assert.equal(get('report').hidden,false);
+ assert.equal(get('status').className,'');
+ assert.equal(get('rows').children.length,1);
+});
+
+test('a rejected drop cancels an earlier read and clears on reset',async()=>{
+ const {ui,get}=mockUI();
+ get('drop').classList={remove(){}};
+ let finish;
+ const pending=ui.load({size:win.length,arrayBuffer:()=>new Promise(resolve=>{finish=resolve})});
+ get('drop').ondrop({preventDefault(){},dataTransfer:{files:[{},{},{}]}});
+ finish(Buffer.from(win));
+ await pending;
+ assert.equal(get('report').hidden,true);
+ assert.match(get('status').textContent,/3 archivos/);
+ get('clear').onclick();
+ assert.equal(get('status').textContent,'');
+});
