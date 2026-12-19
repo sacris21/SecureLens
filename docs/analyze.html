@@ -72,7 +72,7 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <div id="drop" class="flex">
 <input id="file" type="file" hidden>
 <button class="primary" id="open" data-en="Open a file">Abrir archivo</button>
-<span data-en="or drop here · UTF-8 or UTF-16 (BOM) · SSH (ISO 8601) or Windows JSONL · 5 MiB">o suéltalo aquí · UTF-8 o UTF-16 (BOM) · SSH (ISO 8601) o Windows JSONL · 5 MiB</span>
+<span data-en="or drop one file here · UTF-8 or UTF-16 (BOM) · SSH (ISO 8601) or Windows JSONL · 5 MiB">o suelta un solo archivo aquí · UTF-8 o UTF-16 (BOM) · SSH (ISO 8601) o Windows JSONL · 5 MiB</span>
 <button class="push" id="sample" data-en="SSH sample">Ejemplo SSH</button>
 <button id="large" data-en="10,000 synthetic events">10.000 eventos ficticios</button>
 <button id="win" data-en="Windows sample">Ejemplo Windows</button>
@@ -306,6 +306,7 @@ const $=id=>document.getElementById(id);
 let en=(new URLSearchParams(location.search).get('lang')||navigator.language).startsWith('en');
 const t=(es,eng)=>en?eng:es;
 const translations=[...document.querySelectorAll('[data-en]')].map(e=>[e,e.textContent]);
+let droppedCount=0;
 let data=null,raw=null,sample=false,page=0,total=0,sequence=0,error='';
 function add(parent,tag,text=''){
  const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;
@@ -350,6 +351,7 @@ function reset(){
  page=0;$('search').value='';$('filter').value='all';
 }
 function clear(){
+ droppedCount=0;
  sequence++;comparison=null;times.clear();diagnostics.clear();matchesByLine.clear();raw=data=null;error='';sample=false;reset();
  $('file').value='';$('private').checked=true;
  $('alt').value=24;$('threshold').value=5;$('window').value=300;
@@ -385,6 +387,8 @@ function render(){
  $('rows').replaceChildren();$('cards').replaceChildren();$('report').hidden=!data;
  $('status').className=error?'error':'';
  const errors={
+  multiple:t('Has soltado '+droppedCount+' archivos. No se ha leído ninguno. Suelta un solo archivo cada vez.',
+             'You dropped '+droppedCount+' files. None were read. Drop one file at a time.'),
   size:t('Límite de 5 MiB o 50 000 líneas. Prueba con un fragmento.','Limit of 5 MiB or 50,000 lines. Try a smaller extract.'),
   read:t('No se pudo leer el archivo. Expórtalo como UTF-8 o UTF-16 con marca de orden de bytes (BOM).','Unable to read the file. Export as UTF-8 or UTF-16 with a byte order mark (BOM).'),
   binary:t('Se detectaron caracteres nulos. Usa texto UTF-8 o UTF-16 con BOM. Para Windows, exporta a JSONL antes de abrir el archivo.','Null characters detected. Use UTF-8 or BOM-marked UTF-16 text. For Windows, export to JSONL first.'),
@@ -531,7 +535,18 @@ $('open').onclick=()=>$('file').click();
 $('file').onchange=()=>{load($('file').files[0]);$('file').value=''};
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};
 $('drop').ondragleave=()=>$('drop').classList.remove('over');
-$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');load(e.dataTransfer.files[0])};
+$('drop').ondrop=e=>{
+ e.preventDefault();$('drop').classList.remove('over');
+ const files=e.dataTransfer.files;
+ if(files.length>1){
+  clear();
+  droppedCount=files.length;
+  error='multiple';
+  render();
+  return;
+ }
+ return load(files[0]);
+};
 $('sample').onclick=()=>{clear();sample=true;raw=example;calculate()};
 $('clear').onclick=clear;$('apply').onclick=calculate;$('private').onchange=calculate;
 $('threshold').onchange=$('window').onchange=calculate;
