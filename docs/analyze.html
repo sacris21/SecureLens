@@ -63,9 +63,14 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 #comparison th:first-child{text-align:left;font-weight:500;overflow-wrap:anywhere}
 #comparison td:last-child{color:#75ebd2}
 @media print{#lab{display:none}}
+#printNotice{display:none}
+@media print{
+ #analysis[data-print="guard"]{display:none!important}
+ #analysis[data-print="guard"] + #printNotice{display:block}
+}
 </style>
 <header><a href="./"><b>◈ SecureLens</b></a><small data-en="LOCAL ANALYSIS">ANÁLISIS LOCAL</small><button id="lang">English</button></header>
-<main>
+<main id="analysis">
 <h1 data-en="Review authentication events">Revisa los accesos a tu sistema</h1>
 <p id="privacy" data-en="Files stay in this tab. No uploads, tracking or sign-in. Use only logs you are authorized to review.">El archivo se procesa en esta pestaña. Sin envíos al servidor, rastreo ni registro. Usa solo archivos que tengas permiso para revisar.</p>
 <p><a id="offline" href="analyze.html" download="SecureLens.html" data-en="Download the offline app · HTML">Descargar la aplicación sin conexión · HTML</a></p>
@@ -121,6 +126,7 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <div id="paging" class="flex"><button id="prev" data-en="Previous">Anterior</button><span id="page"></span><button id="next" data-en="Next">Siguiente</button></div></div>
 <footer data-en="Times in UTC · Open a row to inspect evidence. Review skipped lines before drawing conclusions.">Horas en UTC · Abre una fila para consultar las evidencias. Revisa las líneas omitidas antes de sacar conclusiones.</footer>
 </main>
+<p id="printNotice" data-en="SecureLens hid this local report because identifiers are visible. Select Hide identifiers or use Print page / PDF in SecureLens to confirm printing.">SecureLens ha ocultado el informe local porque muestra identificadores. Activa «Ocultar identificadores» o confirma la impresión desde «Imprimir página / PDF» en SecureLens.</p>
 <script id="engine">
 'use strict';
 function decodeLog(buffer){
@@ -379,7 +385,12 @@ function drawCoverage(d){
   add(item,'small',t('Líneas ','Lines ')+info.lines.join(', ')+(info.count>info.lines.length?' …':''));
  }
 }
+function setPrintMode(confirmed=false){
+ const guard=data&&!data.redacted&&!sample&&!confirmed;
+ $('analysis').setAttribute('data-print',guard?'guard':'show');
+}
 function render(){
+ setPrintMode();
  drawCoverage(data);
  drawComparison();
  $('scope').textContent='';$('printScope').textContent='';
@@ -562,8 +573,13 @@ $('json').onclick=()=>{
 };
 let closed=[];
 window.onbeforeprint=()=>{closed=[...$('rows').querySelectorAll('details:not([open])')];closed.forEach(e=>e.open=true)};
-window.onafterprint=()=>closed.forEach(e=>e.open=false);
-$('pdf').onclick=()=>{if(data&&allowExport())window.print()};
+window.onafterprint=()=>{setPrintMode();closed.forEach(e=>e.open=false);closed=[]};
+$('pdf').onclick=()=>{
+ if(!data||!allowExport())return;
+ // Browser shortcuts never get the one-print exception.
+ setPrintMode(true);
+ try{window.print()}finally{setPrintMode()}
+};
 language();
 const demo=new URLSearchParams(location.search).get('sample');
 if(demo==='large') $('large').click();
