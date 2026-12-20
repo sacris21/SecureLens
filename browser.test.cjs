@@ -473,3 +473,23 @@ for(const lang of ['es','en'])test('print shortcuts cannot reuse consent for vis
  assert.match(html,/@media print\s*\{\s*#analysis\[data-print="guard"\]\s*\{display:none!important\}/);
  assert.match(html,/#analysis\[data-print="guard"\] \+ #printNotice\{display:block\}/);
 });
+
+for(const demo of ['win','sample','large'])test('local files start with standard limits after '+demo,async()=>{
+ const {ui,get}=mockUI();
+ const file={size:win.length,arrayBuffer:async()=>Buffer.from(win)};
+ get(demo).onclick();
+ if(demo==='win')assert.equal(vm.runInContext('data.rows.filter(r=>r.first).length',ui),1);
+ else get('threshold').value=3;
+ get('window').value=120;
+ get('alt').value=29;
+ const limits=()=>['threshold','window','alt'].map(id=>get(id).valueAsNumber);
+ await ui.load(file);
+ assert.deepEqual(limits(),[5,300,24]);
+ assert.equal(vm.runInContext('data.rows.filter(r=>r.first).length',ui),0);
+ get('threshold').value=2;
+ get('window').value=90;
+ get('alt').value=30;
+ await ui.load(file);
+ assert.deepEqual(limits(),[2,90,30]);
+ assert.equal(vm.runInContext('data.rows.filter(r=>r.first).length',ui),1);
+});

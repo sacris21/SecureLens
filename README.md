@@ -31,6 +31,8 @@ Choose **Compare** on any supported file to try a second interval from 1 to 86,4
 
 Expand a flagged source to see the events leading to the first qualifying login or, if none exists, the first alert. UTC times follow event order. Line numbers refer to the original input. For more than ten failures the view shows the first and last five with a count between them. JSON keeps all evidence references. A shared IP and host can represent multiple people.
 
+The Windows example uses two failures to demonstrate an alert. Opening or dropping a file after any example restores the browser defaults of five failures in 300 seconds and a 24-second comparison window. Local files keep your chosen limits between imports. Use *Clear* to restore defaults.
+
 ## Browser edition
 
 **Offline in one click** — open the analyzer and choose *Download the offline app*. Save the HTML file and open it in a current browser. No installer or account is required. The downloaded copy contains the application and synthetic examples only. Download it again to get updates.
