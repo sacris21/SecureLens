@@ -89,6 +89,7 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <button id="apply" data-en="Recalculate">Recalcular</button>
 </div>
 <details id="help"><summary style="display:flex" data-en="Supported formats and limitations">Formatos admitidos y límites</summary>
+<p data-en="Opening a file after a sample restores 5 failures in 300 seconds and a 24-second comparison. Settings carry over between local files.">Al abrir un archivo después de un ejemplo se restablecen 5 fallos en 300 segundos y una comparación de 24 segundos. Entre archivos locales se conservan los ajustes.</p>
 <p data-en="One event per line. SSH needs a timestamp with Z or UTC offset. For traditional syslog dates use the desktop app. Windows Security requires JSONL from export-windows.ps1 (4624/4625), not EVTX. Maximum 50,000 lines.">Un evento por línea. SSH necesita una fecha con Z o desfase UTC. Para fechas syslog clásicas usa la aplicación de escritorio. Windows Security requiere el JSONL de export-windows.ps1 (4624/4625), no EVTX. Máximo de 50 000 líneas.</p>
 <p data-en="Groups combine accounts sharing a host and IP. A login after failures can be legitimate. Hidden identifiers are replaced with labels, but times and line numbers remain. JSON includes all sources. Print shows only the current page.">Se agrupan las cuentas que comparten equipo e IP. Un acceso tras varios fallos puede ser legítimo. Al ocultar identificadores se conservan horas y números de línea. El JSON incluye todas las fuentes. La impresión recoge solo la página visible.</p></details>
 <p id="status" role="status"></p>
@@ -356,11 +357,14 @@ function reset(){
  selected=null;
  page=0;$('search').value='';$('filter').value='all';
 }
+function resetLimits(){
+ $('alt').value=24;$('threshold').value=5;$('window').value=300;
+}
 function clear(){
  droppedCount=0;
  sequence++;comparison=null;times.clear();diagnostics.clear();matchesByLine.clear();raw=data=null;error='';sample=false;reset();
  $('file').value='';$('private').checked=true;
- $('alt').value=24;$('threshold').value=5;$('window').value=300;
+ resetLimits();
  render();
 }
 function drawCoverage(d){
@@ -500,6 +504,7 @@ function calculate(){
 }
 async function load(file){
  if(!file)return;
+ if(sample)resetLimits();
  const token=++sequence;
  comparison=null;times.clear();diagnostics.clear();matchesByLine.clear();raw=data=null;sample=false;error='';reset();$('private').checked=true;render();
  if(file.size>5242880){error='size';render();return}
