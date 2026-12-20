@@ -493,3 +493,36 @@ for(const demo of ['win','sample','large'])test('local files start with standard
  assert.deepEqual(limits(),[2,90,30]);
  assert.equal(vm.runInContext('data.rows.filter(r=>r.first).length',ui),1);
 });
+
+test('only the current file read can unlock settings or replace the loading notice',async()=>{
+ const {ui,get}=mockUI();
+ const locked=value=>{
+  for(const id of ['threshold','window','private','apply'])assert.equal(get(id).disabled,value,id);
+  assert.ok(!get('clear').disabled && !get('open').disabled);
+ };
+ let first,second;
+ const a=ui.load({name:'secret.log',size:10,arrayBuffer:()=>new Promise(resolve=>{first=resolve})});
+ assert.match(get('status').textContent,/Leyendo.*Borrar/);
+ assert.doesNotMatch(get('status').textContent,/secret/);
+ locked(true);
+ get('lang').onclick();
+ assert.match(get('status').textContent,/Reading.*Clear/);
+ const b=ui.load({size:10,arrayBuffer:()=>new Promise((_,reject)=>{second=reject})});
+ first(Buffer.from(win));
+ await a;
+ locked(true);
+ assert.equal(get('report').hidden,true);
+ second(new Error('private'));
+ await b;
+ locked(false);
+ assert.match(get('status').textContent,/Unable to read/);
+ const c=ui.load({size:10,arrayBuffer:()=>new Promise(resolve=>{first=resolve})});
+ get('clear').onclick();
+ locked(false);
+ first(Buffer.from(win));
+ await c;
+ assert.equal(get('status').textContent,'');
+ await ui.load({size:win.length,arrayBuffer:async()=>Buffer.from(win)});
+ locked(false);
+ assert.match(get('status').textContent,/Local file/);
+});

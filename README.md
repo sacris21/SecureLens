@@ -52,6 +52,8 @@ The Windows example uses two failures to demonstrate an alert. Opening or droppi
 
 **Cómo leer un PDF parcial.** Con el mismo filtro, ve a la última página de resultados y abre la vista previa de impresión. El resumen abarca las 500 fuentes. El PDF incluye las filas 241–250 de 250 coincidencias (página de resultados 9 de 9). La numeración de resultados es independiente de las hojas impresas. El encabezado omite el texto de búsqueda.
 
+**While a local file is loading.** Settings pause until the read finishes. Select **Clear** to discard the pending result or open a replacement file. An earlier read can finish in the background without replacing your latest report.
+
 **Before sharing a local file report.** With identifiers visible, the web app asks before each CSV, JSON or Print / PDF action. Cancel and select **Hide identifiers** to redact the report. With identifiers visible in a local report, Ctrl+P or Cmd+P should show only a privacy notice in browsers that honor print CSS. Use **Print page / PDF** and confirm for one print. Check the shortcut again afterwards to verify that the notice returns. Check the preview and timestamps. Built-in samples skip the prompt.
 
 **Antes de compartir un informe de un archivo local.** Si hay identificadores visibles, la web pide confirmación cada vez que usas CSV, JSON o Imprimir / PDF. Cancela y activa **Ocultar identificadores** para ocultarlos. Con identificadores visibles en un informe local, Ctrl+P o Cmd+P debería mostrar solo un aviso de privacidad en navegadores que respetan los estilos de impresión. Usa **Imprimir página / PDF** y confirma para imprimir una vez. Vuelve a probar el atajo para comprobar que reaparece el aviso. Revisa la vista previa y las horas. Los ejemplos integrados no muestran el aviso.
