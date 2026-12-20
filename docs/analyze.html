@@ -314,7 +314,7 @@ let en=(new URLSearchParams(location.search).get('lang')||navigator.language).st
 const t=(es,eng)=>en?eng:es;
 const translations=[...document.querySelectorAll('[data-en]')].map(e=>[e,e.textContent]);
 let droppedCount=0;
-let data=null,raw=null,sample=false,page=0,total=0,sequence=0,error='';
+let data=null,raw=null,sample=false,page=0,total=0,sequence=0,reading=false,error='';
 function add(parent,tag,text=''){
  const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;
 }
@@ -362,7 +362,7 @@ function resetLimits(){
 }
 function clear(){
  droppedCount=0;
- sequence++;comparison=null;times.clear();diagnostics.clear();matchesByLine.clear();raw=data=null;error='';sample=false;reset();
+ reading=false;sequence++;comparison=null;times.clear();diagnostics.clear();matchesByLine.clear();raw=data=null;error='';sample=false;reset();
  $('file').value='';$('private').checked=true;
  resetLimits();
  render();
@@ -394,6 +394,7 @@ function setPrintMode(confirmed=false){
  $('analysis').setAttribute('data-print',guard?'guard':'show');
 }
 function render(){
+ for(const id of ['threshold','window','private','apply'])$(id).disabled=reading;
  setPrintMode();
  drawCoverage(data);
  drawComparison();
@@ -410,7 +411,7 @@ function render(){
   empty:t('El archivo está vacío. Elige un registro con eventos.','The file is empty. Choose a log containing events.'),
   limits:t('Introduce entre 1 y 1000 fallos y entre 1 y 86 400 segundos enteros.','Enter 1–1,000 failures and 1–86,400 whole seconds.')
  };
- $('status').textContent=errors[error]||'';
+ $('status').textContent=reading?t('Leyendo archivo local… Pulsa Borrar para descartar la carga.','Reading local file… Select Clear to discard this import.'):errors[error]||'';
  if(!data)return;
  const d=data;
  $('lab').hidden=!d.rows.length;
@@ -506,16 +507,18 @@ async function load(file){
  if(!file)return;
  if(sample)resetLimits();
  const token=++sequence;
+ reading=file.size<=5242880;
  comparison=null;times.clear();diagnostics.clear();matchesByLine.clear();raw=data=null;sample=false;error='';reset();$('private').checked=true;render();
- if(file.size>5242880){error='size';render();return}
+ if(!reading){error='size';render();return}
  try{
   const bytes=await file.arrayBuffer();
   if(token!==sequence)return;
+  reading=false;
   raw=decodeLog(bytes);
   // A checkbox change while reading must not reveal a newly opened file.
   $('private').checked=true;
  }catch(e){
-  if(token===sequence){error=['empty','binary'].includes(e.message)?e.message:'read';render()}
+  if(token===sequence){reading=false;error=['empty','binary'].includes(e.message)?e.message:'read';render()}
   return;
  }
  calculate();
