@@ -526,3 +526,24 @@ test('only the current file read can unlock settings or replace the loading noti
  locked(false);
  assert.match(get('status').textContent,/Local file/);
 });
+
+for(const lang of ['es','en'])test('identify EVTX, gzip and ZIP by content and discard stale results '+lang,async()=>{
+ const {ui,get}=mockUI('?lang='+lang);
+ const open=bytes=>ui.load({name:'secret.evtx',size:bytes.length,arrayBuffer:async()=>bytes});
+ for(const [header,format] of [
+  [Buffer.from('ElfFile\0'),'EVTX'],[[31,139,8],'gzip'],
+  [[80,75,3,4],'ZIP'],[[80,75,5,6],'ZIP']
+ ]){
+  await open(Buffer.from(win));
+  assert.equal(get('report').hidden,false);
+  await open(Buffer.from([...header,255,0]));
+  const notice=get('status').textContent;
+  assert.ok(notice.includes(format),notice);
+  assert.match(notice,format==='EVTX'?/JSONL/:lang==='es'?/Descomprime/:/Extract/);
+  assert.doesNotMatch(notice,/secret|learner/);
+  assert.equal(get('report').hidden,true);
+  assert.equal(get('apply').disabled,false);
+  assert.equal(vm.runInContext('raw===null && data===null && !filtered.length',ui),true);
+ }
+ assert.equal(context.decodeLog(Buffer.from('PK text\nElfFile')), 'PK text\nElfFile');
+});

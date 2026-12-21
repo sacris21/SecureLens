@@ -70,6 +70,10 @@ The browser accepts ISO 8601 timestamps with T and an explicit zone for OpenSSH,
 
 Abre un acceso tras fallos para ver cuántos fallos del intervalo coinciden exactamente con el nombre de usuario, incluidas las mayúsculas. Una IP puede ser compartida. Si el usuario de acceso es `-`, se muestra como desconocido. Si se omiten líneas, despliega la cobertura para ver los motivos y hasta diez números de línea por motivo, sin mostrar su contenido.
 
+**Unsupported files.** The web analyzer recognizes common ZIP, gzip and EVTX headers even if the filename changes. It never unpacks archives. To try it, gzip a copy of `examples/demo.log`, open the compressed file and check for the extraction hint. Open the original to see 22 failures and 4 logins. For Windows, [export local events as JSONL](#windows-security-events). The script reads the local Security log and cannot convert a saved EVTX file.
+
+**Formatos no admitidos.** La web reconoce cabeceras habituales de ZIP, gzip y EVTX aunque cambies el nombre. Descomprime el registro en tu equipo y abre el texto original. Para Windows, [exporta los eventos locales a JSONL](#windows-security-events). El script lee el registro local de seguridad y no convierte archivos EVTX guardados.
+
 **Windows files in the browser.** Try [windows.jsonl](windows.jsonl) with a threshold of 2 and a window of 300 seconds. Save a copy as UTF-16 with a BOM. Both copies should show two failures and a login on line 3. Empty files, malformed encodings and text containing null characters produce an error and clear the previous report. The 5 MiB limit applies to the original bytes. Desktop and CLI accept both encodings.
 
 **Archivos de Windows en el navegador.** Prueba [windows.jsonl](windows.jsonl) con 2 fallos y 300 segundos. Guarda una copia en UTF-16 con BOM. Ambas deben mostrar dos fallos y un acceso en la línea 3. Si el archivo está vacío, tiene errores de codificación o contiene caracteres nulos, se borra el informe anterior y aparece un aviso. El límite de 5 MiB se aplica al archivo original. Escritorio y terminal admiten ambas codificaciones.
