@@ -132,6 +132,11 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 'use strict';
 function decodeLog(buffer){
  const bytes=new Uint8Array(buffer);
+ // Inspect headers before decoding. Never unpack archives in the browser.
+ const starts=(...header)=>header.every((byte,i)=>bytes[i]===byte);
+ if(starts(0x45,0x6c,0x66,0x46,0x69,0x6c,0x65,0))throw Error('evtx');
+ if(starts(0x1f,0x8b,8))throw Error('gzip');
+ if(starts(0x50,0x4b,3,4)||starts(0x50,0x4b,5,6))throw Error('zip');
  // Only a byte order mark can opt a file into UTF-16.
  const encoding=bytes[0]===0xff && bytes[1]===0xfe?'utf-16le':
   bytes[0]===0xfe && bytes[1]===0xff?'utf-16be':'utf-8';
@@ -402,7 +407,13 @@ function render(){
  filtered=[];$('bars').replaceChildren();$('guide').textContent='';
  $('rows').replaceChildren();$('cards').replaceChildren();$('report').hidden=!data;
  $('status').className=error?'error':'';
+ const archive=format=>t(
+  'Parece un archivo '+format+'. Descomprime el registro en tu equipo y abre solo el archivo de texto o JSONL (máximo 5 MiB).',
+  'This looks like a '+format+' archive. Extract the log locally and open just the text or JSONL file (5 MiB maximum).');
  const errors={
+  zip:archive('ZIP'),gzip:archive('gzip'),
+  evtx:t('Parece un archivo EVTX. Abre un JSONL de eventos 4624 y 4625. Para leer el registro local de Windows, usa export-windows.ps1.',
+         'This looks like an EVTX file. Open JSONL with events 4624 and 4625. Use export-windows.ps1 to read the local Windows log.'),
   multiple:t('Has soltado '+droppedCount+' archivos. No se ha leído ninguno. Suelta un solo archivo cada vez.',
              'You dropped '+droppedCount+' files. None were read. Drop one file at a time.'),
   size:t('Límite de 5 MiB o 50 000 líneas. Prueba con un fragmento.','Limit of 5 MiB or 50,000 lines. Try a smaller extract.'),
@@ -518,7 +529,7 @@ async function load(file){
   // A checkbox change while reading must not reveal a newly opened file.
   $('private').checked=true;
  }catch(e){
-  if(token===sequence){reading=false;error=['empty','binary'].includes(e.message)?e.message:'read';render()}
+  if(token===sequence){reading=false;error=['empty','binary','evtx','zip','gzip'].includes(e.message)?e.message:'read';render()}
   return;
  }
  calculate();
