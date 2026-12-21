@@ -547,3 +547,32 @@ for(const lang of ['es','en'])test('identify EVTX, gzip and ZIP by content and d
  }
  assert.equal(context.decodeLog(Buffer.from('PK text\nElfFile')), 'PK text\nElfFile');
 });
+
+test('classic SSH timestamps are diagnosed, never inferred or counted',()=>{
+ const first=sample.split(/\r?\n/)[0];
+ const classic=first.replace(/^\S+/,'Mar  1 10:00:00');
+ const lines=[classic,first,classic.replace('Mar  1','Dec 31').replace('sshd','sshd-session'),
+  classic.replace('sshd','cron'),classic.replace('Mar','Foo'),first.replace('00Z ','00 ')];
+ const reasons=new Map(),times=new Map();
+ const report=context.analyze(lines.join('\n'),2,300,true,times,reasons);
+ assert.deepEqual([...reasons.get('classic').lines],[1,3]);
+ assert.deepEqual([...reasons.get('unsupported').lines],[4,5]);
+ assert.deepEqual([...reasons.get('timestamp').lines],[6]);
+ assert.deepEqual([...times.keys()],[2]);
+ assert.deepEqual([report.failed,report.skipped,report.rows[0].first],[1,5,null]);
+ assert.doesNotMatch(JSON.stringify([report,...reasons]),/edge-01|demo|192\.0/);
+});
+
+test('classic syslog guidance switches languages and clears on a new file',async()=>{
+ const {ui,get}=mockUI('?lang=es');
+ const bytes=Buffer.from(sample.split(/\r?\n/)[0].replace(/^\S+/,'Mar  1 10:00:00'));
+ await ui.load({size:bytes.length,arrayBuffer:async()=>bytes});
+ const panel=()=>JSON.stringify(get('coverage-reasons').children);
+ assert.match(panel(),/año y desfase UTC/);
+ get('lang').onclick();
+ assert.match(panel(),/year and UTC offset/);
+ assert.doesNotMatch(panel(),/edge-01|192\.0|demo/);
+ await ui.load({size:win.length,arrayBuffer:async()=>Buffer.from(win)});
+ assert.equal(get('coverage').hidden,true);
+ assert.equal(panel(),'[]');
+});

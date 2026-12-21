@@ -163,6 +163,10 @@ The parser recognizes Failed and Accepted messages for password, publickey, keyb
 
 ### Traditional syslog and privacy
 
+**Try it in the browser.** In a copy of the [sample](examples/demo.log), replace only the first timestamp with `Mar  1 10:00:00`. Open the copy in the analyzer and expand **Analysis coverage**. Line 1 now appears separately as classic SSH syslog. Only 25 of 27 lines count. The browser never guesses the missing year or offset.
+
+**Prueba en la web.** En una copia del [ejemplo](examples/demo.log), sustituye solo la primera fecha completa por `Mar  1 10:00:00`. Abre la copia y despliega **Cobertura del análisis**. La línea 1 aparece como SSH con fecha syslog clásica. Se reconocen 25 de 27 líneas. Para recuperarla, confirma el año y el desfase UTC de origen antes de usar el comando siguiente. Separa los registros si cambia el año o el horario de verano.
+
 For lines beginning with a date such as **Mar  1 10:00:00**, give both the year and the UTC offset that applied on the source machine. Split files that cross a year boundary or daylight saving change. Dates with their own time zone keep it.
 
     python3 securelens.py auth.log --year 2026 --offset=+01:00 --redact -o local.html
