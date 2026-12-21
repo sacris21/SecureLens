@@ -167,9 +167,11 @@ function parseLine(line){
   ({TimeCreated:stamp,Computer:host,TargetUserName:user,IpAddress:ip}=e);
   success=Number(e.EventID)===4624;
  }else{
-  const match=/^(\S+)\s+(\S+)\s+sshd(?:-session)?(?:\[\d+\])?: (Failed|Accepted) (?:password|publickey|keyboard-interactive(?:\/pam)?|gssapi-with-mic) for (?:invalid user )?(\S+) from ([0-9a-fA-F:.]+) port \d+\b/.exec(line);
+  const match=/^(\S+|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +\d{1,2} \d{2}:\d{2}:\d{2})\s+(\S+)\s+sshd(?:-session)?(?:\[\d+\])?: (Failed|Accepted) (?:password|publickey|keyboard-interactive(?:\/pam)?|gssapi-with-mic) for (?:invalid user )?(\S+) from ([0-9a-fA-F:.]+) port \d+\b/.exec(line);
   if(!match)return {reason:'unsupported'};
   [,stamp,host,,user,ip]=match;
+  // The browser has no reliable year or UTC offset for classic syslog.
+  if(stamp.includes(' '))return {reason:'classic'};
   success=match[3]==='Accepted';
  }
  if(![stamp,host,user,ip].every(v=>typeof v==='string'&&v.trim()&&v.length<=512))return {reason:'fields'};
@@ -384,6 +386,8 @@ function drawCoverage(d){
   unsupported:t('Formato o evento no admitido','Unsupported format or event'),
   json:t('JSON inválido','Invalid JSON'),
   fields:t('Campos ausentes o demasiado largos','Missing or oversized fields'),
+  classic:t('SSH con fecha syslog clásica. Indica el año y desfase UTC del equipo de origen en la aplicación de escritorio o usa --year y --offset en la terminal.',
+            'Classic syslog SSH timestamp. Supply the source machine’s year and UTC offset in the desktop app or use --year and --offset on the command line.'),
   timestamp:t('Fecha inválida o sin zona horaria','Invalid timestamp or missing timezone'),
   address:t('Dirección IP inválida','Invalid IP address'),
   length:t('Línea superior a 16 384 caracteres','Line exceeds 16,384 characters')
