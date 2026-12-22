@@ -576,3 +576,32 @@ test('classic syslog guidance switches languages and clears on a new file',async
  assert.equal(get('coverage').hidden,true);
  assert.equal(panel(),'[]');
 });
+
+for(const lang of ['es','en'])test('syslog exercise isolates the timestamp and recomputes alerts '+lang,async()=>{
+ const {ui,get}=mockUI('?sample=syslog&lang='+lang);
+ const counts=()=>Array.from(vm.runInContext('[data.failed,data.skipped,!!data.rows[0].first,data.redacted]',ui));
+ assert.deepEqual(counts(),[4,1,false,true]);
+ assert.equal(get('coverage').open,true);
+ assert.equal(get('lesson').hidden,false);
+ assert.match(get('swap').textContent,lang==='es'?/completa/:/complete/);
+ get('swap').onclick();
+ assert.deepEqual(counts(),[5,0,true,true]);
+ assert.equal(get('coverage').hidden,true);
+ get('lang').onclick();
+ assert.match(get('swap').textContent,lang==='es'?/incomplete/:/incompleta/);
+ get('threshold').value=6;
+ get('apply').onclick();
+ assert.deepEqual(counts(),[5,0,false,true]);
+ get('swap').onclick();
+ assert.equal(get('threshold').valueAsNumber,6);
+ assert.deepEqual(counts(),[4,1,false,true]);
+ const bytes=Buffer.from(vm.runInContext('raw',ui));
+ await ui.load({size:bytes.length,arrayBuffer:async()=>bytes});
+ assert.equal(get('lesson').hidden,true);
+ get('swap').onclick();
+ assert.deepEqual(counts(),[4,1,false,true]);
+ get('syslog').onclick();
+ get('clear').onclick();
+ assert.equal(get('lesson').hidden,true);
+ assert.equal(vm.runInContext('raw',ui),null);
+});

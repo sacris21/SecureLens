@@ -8,6 +8,14 @@ Review SSH and Windows authentication logs offline. Find repeated failures, chec
 
 ![Synthetic sample with three flagged sources, 22 failures, four successes and one skipped line](docs/overview.svg)
 
+## How one missing date changes an alert
+
+[Try the syslog exercise](https://sacris21.github.io/SecureLens/analyze.html?sample=syslog&lang=en) · [Reto syslog en español](https://sacris21.github.io/SecureLens/analyze.html?sample=syslog&lang=es)
+
+Keep the default five failures in 300 seconds. Four failures count because line 1 lacks a year and time zone. Select **Show complete timestamp** to count all five and trigger the alert. Switch back to see which line was skipped. Both samples are synthetic. SecureLens never fills in dates in your own files.
+
+Con el umbral inicial de cinco fallos en 300 segundos, solo cuentan cuatro. Pulsa **Ver fecha completa** para incluir la línea 1 y activar la alerta. Vuelve a **Ver fecha incompleta** para consultar la causa en la cobertura. El ejercicio alterna entre dos ejemplos ficticios. Tus archivos mantienen sus fechas originales.
+
 ## Compare two windows
 
 [29 seconds](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&compare=29&lang=en) · [30 seconds](https://sacris21.github.io/SecureLens/analyze.html?sample=ssh&compare=30&lang=en)
