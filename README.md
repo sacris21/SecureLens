@@ -82,6 +82,10 @@ Abre un acceso tras fallos para ver cuántos fallos del intervalo coinciden exac
 
 **Formatos no admitidos.** La web reconoce cabeceras habituales de ZIP, gzip y EVTX aunque cambies el nombre. Descomprime el registro en tu equipo y abre el texto original. Para Windows, [exporta los eventos locales a JSONL](#windows-security-events). El script lee el registro local de seguridad y no convierte archivos EVTX guardados.
 
+**JSON array or JSONL?** The [web analyzer](https://sacris21.github.io/SecureLens/analyze.html?sample=windows&lang=en) stops when the whole file is a valid JSON array. Otherwise, a final event without a trailing comma could appear alone in the report. Export one event object per line with no surrounding array or commas between events. Renaming a file does not convert it.
+
+**¿Lista JSON o JSONL?** El [analizador web](https://sacris21.github.io/SecureLens/analyze.html?sample=windows&lang=es) detiene el análisis si el archivo completo es una lista JSON válida. Así evita contar solo el último evento, que suele ir sin coma final. Exporta un objeto por línea sin corchetes exteriores ni comas entre eventos. Cambiar la extensión no convierte el archivo.
+
 **Windows files in the browser.** Try [windows.jsonl](windows.jsonl) with a threshold of 2 and a window of 300 seconds. Save a copy as UTF-16 with a BOM. Both copies should show two failures and a login on line 3. Empty files, malformed encodings and text containing null characters produce an error and clear the previous report. The 5 MiB limit applies to the original bytes. Desktop and CLI accept both encodings.
 
 **Archivos de Windows en el navegador.** Prueba [windows.jsonl](windows.jsonl) con 2 fallos y 300 segundos. Guarda una copia en UTF-16 con BOM. Ambas deben mostrar dos fallos y un acceso en la línea 3. Si el archivo está vacío, tiene errores de codificación o contiene caracteres nulos, se borra el informe anterior y aparece un aviso. El límite de 5 MiB se aplica al archivo original. Escritorio y terminal admiten ambas codificaciones.

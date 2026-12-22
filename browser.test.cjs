@@ -605,3 +605,22 @@ for(const lang of ['es','en'])test('syslog exercise isolates the timestamp and r
  assert.equal(get('lesson').hidden,true);
  assert.equal(vm.runInContext('raw',ui),null);
 });
+
+for(const lang of ['es','en'])test('Windows JSON arrays never produce a partial login report '+lang,async()=>{
+ const {ui,get}=mockUI('?lang='+lang);
+ const open=text=>ui.load({size:Buffer.byteLength(text),arrayBuffer:async()=>Buffer.from(text)});
+ const events=win.trim().split(/\r?\n/);
+ for(const array of ['['+events.join(',')+']',' \n[\n'+events.join(',\n')+'\n]\n','[]']){
+  await open(win);
+  assert.equal(get('report').hidden,false);
+  await open(array);
+  assert.equal(get('report').hidden,true);
+  assert.match(get('status').textContent,lang==='es'?/un objeto por línea/:/one object per line/);
+  assert.doesNotMatch(get('status').textContent,/learner|lab-win|192\.0\.2/);
+  assert.ok(vm.runInContext('raw===null && data===null && !filtered.length',ui));
+ }
+ get('lang').onclick();
+ assert.match(get('status').textContent,lang==='en'?/un objeto por línea/:/one object per line/);
+ await open('[unrelated]\n'+win.trim()+'\n[end]');
+ assert.ok(vm.runInContext('data.failed===2 && data.accepted===1 && data.skipped===2',ui));
+});
