@@ -208,6 +208,8 @@ function mockUI(search='?lang=es'){
   Object.defineProperty(get(id),'valueAsNumber',{get(){return Number(this.value)},set(n){this.value=n}});
  }
  get('sample').click=()=>get('sample').onclick();
+ get('win').click=()=>get('win').onclick();
+ get('rows').querySelector=()=>null;
  get('lab').scrollIntoView=()=>{};
  get('threshold').valueAsNumber=2;
  get('window').valueAsNumber=300;
@@ -639,4 +641,29 @@ for(const lang of ['es','en'])test('nested Windows records cannot masquerade as 
  assert.ok(vm.runInContext('data.failed===1 && data.accepted===0',ui));
  await open(win);
  assert.ok(vm.runInContext('data.failed===2 && data.accepted===1 && data.skipped===0',ui));
+});
+
+for(const lang of ['es','en'])test('Windows sample explains the login boundary without changing the report '+lang,async()=>{
+ const {ui,get}=mockUI('?sample=windows&compare=61&lang='+lang);
+ const last=()=>get('comparison').children.at(-1)?.textContent;
+ assert.equal(get('alt').valueAsNumber,61);
+ assert.match(last(),/^61 s · 1 \/ 2 .* (Líneas|Lines) 2$/);
+ assert.equal(vm.runInContext('comparison[1].followed',ui),0);
+ const original=vm.runInContext('JSON.stringify(data)',ui);
+ get('alt').value=62;
+ get('compare').onclick();
+ assert.match(last(),/^62 s · 2 \/ 2 .* (Líneas|Lines) 1, 2$/);
+ assert.equal(vm.runInContext('comparison[1].followed',ui),1);
+ assert.equal(vm.runInContext('JSON.stringify(data)',ui),original);
+ get('lang').onclick();
+ assert.ok(last().includes(lang==='es'?'Lines':'Líneas'));
+ assert.doesNotMatch(JSON.stringify(get('comparison')),/learner|lab-win|192\.0\.2/);
+ await ui.load({size:win.length,arrayBuffer:async()=>Buffer.from(win)});
+ get('compare').onclick();
+ assert.equal(get('comparison').children.length,2);
+});
+test('comparison links only accept presets for the selected sample',()=>{
+ assert.equal(mockUI('?sample=windows&compare=62&lang=en').get('alt').valueAsNumber,62);
+ for(const query of ['windows&compare=29','ssh&compare=62','windows&compare=0'])
+  assert.equal(mockUI('?sample='+query+'&lang=es').get('comparison').children.length,0);
 });
