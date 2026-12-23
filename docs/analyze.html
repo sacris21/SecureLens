@@ -150,12 +150,13 @@ function decodeLog(buffer){
  if(text.includes('\0'))throw Error('binary');
  const trimmed=text.trim();
  if(!trimmed)throw Error('empty');
- // A JSON array can leave only the final object readable as JSONL.
- // Confirm the entire document so bracketed log messages still work.
- if(trimmed.startsWith('[')&&trimmed.endsWith(']')){
-  let array;
-  try{array=JSON.parse(trimmed)}catch{/* Mixed text still uses line diagnostics. */}
-  if(Array.isArray(array))throw Error('array');
+ // A nested event on its own line can look like a standalone login.
+ // Only reject complete documents. Multiple JSONL records are valid input.
+ const array=trimmed.startsWith('[')&&trimmed.endsWith(']');
+ const multiline=trimmed.startsWith('{')&&trimmed.endsWith('}')&&/[\r\n]/.test(trimmed);
+ if(array||multiline){
+  try{JSON.parse(trimmed)}catch{return text}
+  throw Error(array?'array':'object');
  }
  return text;
 }
@@ -455,6 +456,8 @@ function render(){
   'Parece un archivo '+format+'. Descomprime el registro en tu equipo y abre solo el archivo de texto o JSONL (máximo 5 MiB).',
   'This looks like a '+format+' archive. Extract the log locally and open just the text or JSONL file (5 MiB maximum).');
  const errors={
+  object:t('Se detectó un objeto JSON de varias líneas. Para evitar un informe parcial, exporta los eventos de Windows como JSONL, un evento por línea sin un objeto que los agrupe.',
+           'Multi-line JSON object detected. To avoid a partial report, export Windows events as JSONL, one event per line without a wrapper object.'),
   array:t('Se detectó una lista JSON. Para evitar un informe parcial, no se analizó. Exporta los eventos de Windows como JSONL, un objeto por línea, sin corchetes exteriores ni comas entre líneas.',
           'JSON array detected. Analysis stopped to avoid a partial report. Export Windows events as JSONL, one object per line, without outer brackets or commas between lines.'),
   zip:archive('ZIP'),gzip:archive('gzip'),
@@ -575,7 +578,7 @@ async function load(file){
   // A checkbox change while reading must not reveal a newly opened file.
   $('private').checked=true;
  }catch(e){
-  if(token===sequence){reading=false;error=['array','empty','binary','evtx','zip','gzip'].includes(e.message)?e.message:'read';render()}
+  if(token===sequence){reading=false;error=['array','object','empty','binary','evtx','zip','gzip'].includes(e.message)?e.message:'read';render()}
   return;
  }
  calculate();
