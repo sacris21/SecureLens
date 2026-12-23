@@ -299,8 +299,8 @@ function largeSample(){
  return lines.join('\n');
 }
 // The first eight lines of the built-in SSH exercise end with a login.
-function loginEvidence(text,seconds){
- const events=text.split(/\r?\n/,8).map(parseLine);
+function loginEvidence(text,seconds,loginLine=8){
+ const events=text.split(/\r?\n/,loginLine).map(parseLine);
  const login=events.pop();
  return events.flatMap((e,i)=>!e.success&&e.ip===login.ip&&e.host===login.host&&
   e.time<=login.time&&login.time-e.time<=seconds*1000000?[i+1]:[]);
@@ -382,10 +382,14 @@ function drawComparison(){
  }
  const delta=b.followed-a.followed;
  add(target,'p',delta?t('Cambio en orígenes con acceso tras fallos','Change in sources with login after failures')+' · '+(delta>0?'+':'')+delta:t('Se mantiene el número de orígenes con acceso tras fallos.','The count of sources with a login after failures stays the same.'));
- if(sample&&raw===example){
-  add(target,'p',t('Acceso SSH de la línea 8 · El pico puede ocurrir antes del acceso. Se incluye el límite inicial.','SSH login on line 8 · The peak may precede the login. The start of the window counts.'));
+ if(sample&&(raw===example||raw===windowsExample)){
+  const windows=raw===windowsExample;
+  if(windows)add(target,'p',t(
+   'Acceso de Windows de la línea 3 · El primer fallo ocurrió justo 62 segundos antes. El límite inicial cuenta.',
+   'Windows login on line 3 · The first failure occurred exactly 62 seconds earlier. The start of the window counts.'));
+  else add(target,'p',t('Acceso SSH de la línea 8 · El pico puede ocurrir antes del acceso. Se incluye el límite inicial.','SSH login on line 8 · The peak may precede the login. The start of the window counts.'));
   for(const {seconds} of comparison){
-   const lines=loginEvidence(example,seconds);
+   const lines=loginEvidence(raw,seconds,windows?3:8);
    const count=lines.length+' / '+data.threshold;
    const verdict=lines.length>=data.threshold?t('alcanza el umbral','threshold met'):t('por debajo del umbral','below threshold');
    const evidence=lines.length?t('Líneas ','Lines ')+lines.join(', '):t('Sin fallos recientes','No recent failures');
@@ -655,7 +659,8 @@ else if(demo==='large') $('large').click();
 else if(demo==='ssh'||demo==='windows'){
  $(demo==='ssh'?'sample':'win').click();
  const preset=new URLSearchParams(location.search).get('compare');
- if(demo==='ssh'&&['24','29','30'].includes(preset)){
+ const presets=demo==='ssh'?['24','29','30']:['61','62'];
+ if(presets.includes(preset)){
   $('alt').value=preset;
   compareNow();$('lab').scrollIntoView({block:'center'});
  }else{
