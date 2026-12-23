@@ -86,6 +86,10 @@ Abre un acceso tras fallos para ver cuántos fallos del intervalo coinciden exac
 
 **¿Lista JSON o JSONL?** El [analizador web](https://sacris21.github.io/SecureLens/analyze.html?sample=windows&lang=es) detiene el análisis si el archivo completo es una lista JSON válida. Así evita contar solo el último evento, que suele ir sin coma final. Exporta un objeto por línea sin corchetes exteriores ni comas entre eventos. Cambiar la extensión no convierte el archivo.
 
+**Nested events.** The browser also stops on a single multi-line JSON object. To reproduce, wrap the three lines from [windows.jsonl](windows.jsonl) in `{"events":[` and `]}` on separate lines, adding commas after the first two events. Expect a format warning. Reopen the original to see two failures and one login.
+
+**Eventos anidados.** La web también detiene el análisis de un único objeto JSON de varias líneas. Para probarlo, añade `{"events":[` antes de las tres líneas de [windows.jsonl](windows.jsonl) y `]}` después, en líneas independientes. Añade comas tras los dos primeros eventos. Verás un aviso de formato. Al abrir el original verás dos fallos y un acceso.
+
 **Windows files in the browser.** Try [windows.jsonl](windows.jsonl) with a threshold of 2 and a window of 300 seconds. Save a copy as UTF-16 with a BOM. Both copies should show two failures and a login on line 3. Empty files, malformed encodings and text containing null characters produce an error and clear the previous report. The 5 MiB limit applies to the original bytes. Desktop and CLI accept both encodings.
 
 **Archivos de Windows en el navegador.** Prueba [windows.jsonl](windows.jsonl) con 2 fallos y 300 segundos. Guarda una copia en UTF-16 con BOM. Ambas deben mostrar dos fallos y un acceso en la línea 3. Si el archivo está vacío, tiene errores de codificación o contiene caracteres nulos, se borra el informe anterior y aparece un aviso. El límite de 5 MiB se aplica al archivo original. Escritorio y terminal admiten ambas codificaciones.

@@ -624,3 +624,19 @@ for(const lang of ['es','en'])test('Windows JSON arrays never produce a partial 
  await open('[unrelated]\n'+win.trim()+'\n[end]');
  assert.ok(vm.runInContext('data.failed===2 && data.accepted===1 && data.skipped===2',ui));
 });
+
+for(const lang of ['es','en'])test('nested Windows records cannot masquerade as standalone events '+lang,async()=>{
+ const {ui,get}=mockUI('?lang='+lang);
+ const open=text=>ui.load({size:Buffer.byteLength(text),arrayBuffer:async()=>Buffer.from(text)});
+ const events=win.trim().split(/\r?\n/);
+ await open(win);
+ await open('{"events":[\n'+events.join(',\n')+'\n]}');
+ assert.equal(get('report').hidden,true);
+ assert.match(get('status').textContent,lang==='es'?/objeto JSON.*JSONL/:/JSON object.*JSONL/);
+ assert.doesNotMatch(get('status').textContent,/learner|lab-win|192\.0\.2/);
+ assert.ok(vm.runInContext('raw===null && data===null && !filtered.length',ui));
+ await open('\n'+events[0]+'\n');
+ assert.ok(vm.runInContext('data.failed===1 && data.accepted===0',ui));
+ await open(win);
+ assert.ok(vm.runInContext('data.failed===2 && data.accepted===1 && data.skipped===0',ui));
+});
