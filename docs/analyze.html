@@ -135,7 +135,7 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <button id="pdf" data-en="Print page / PDF">Imprimir página / PDF</button></div>
 <p id="scope" role="status"></p>
 <div id="rows"></div>
-<div id="paging" class="flex"><button id="prev" data-en="Previous">Anterior</button><span id="page"></span><button id="next" data-en="Next">Siguiente</button></div></div>
+<div id="paging" class="flex"><button id="firstPage" data-en="First page">Primera página</button><button id="prev" data-en="Previous">Anterior</button><span id="page"></span><button id="next" data-en="Next">Siguiente</button><button id="lastPage" data-en="Last page">Última página</button></div></div>
 <footer data-en="Times in UTC · Open a row to inspect evidence. Review skipped lines before drawing conclusions.">Horas en UTC · Abre una fila para consultar las evidencias. Revisa las líneas omitidas antes de sacar conclusiones.</footer>
 </main>
 <p id="printNotice" data-en="SecureLens hid this local report because identifiers are visible. Select Hide identifiers or use Print page / PDF in SecureLens to confirm printing.">SecureLens ha ocultado el informe local porque muestra identificadores. Activa «Ocultar identificadores» o confirma la impresión desde «Imprimir página / PDF» en SecureLens.</p>
@@ -523,15 +523,15 @@ function render(){
 
  const start=page*30;
  const visible=matches.slice(start,start+30);
- $('scope').textContent=t('CSV filtrado','Filtered CSV')+' ('+matches.length+') · JSON '+
+ const range=(start+1)+'–'+(start+visible.length);
+ $('scope').textContent=(visible.length?t('Filas ','Rows ')+range+' · ':'')+t('CSV filtrado','Filtered CSV')+' ('+matches.length+') · JSON '+
   t('con todas las fuentes','with all sources')+' ('+d.rows.length+') · PDF '+
   t('de esta página','for this page')+' ('+visible.length+')';
  total=Math.ceil(matches.length/30);
- $('paging').hidden=total<2;$('prev').disabled=!page;$('next').disabled=page+1>=total;
- $('page').textContent=(page+1)+' / '+total;
+ $('paging').hidden=total<2;$('firstPage').disabled=$('prev').disabled=!page;$('lastPage').disabled=$('next').disabled=page+1>=total;
+ $('page').textContent=(total?page+1:0)+' / '+total;
  if(!matches.length)add($('rows'),'p',d.rows.length?t('No hay coincidencias.','No matches.'):
   t('No se reconoció ningún evento. Revisa el formato y la zona horaria.','No supported events. Check format and timezone.'));
- const range=(start+1)+'–'+(start+visible.length);
  $('printScope').textContent=t('Totales del archivo completo','Totals for the entire file')+
   ' ('+d.rows.length+t(' fuentes',' sources')+'). '+
   (matches.length?
@@ -646,7 +646,14 @@ $('clear').onclick=clear;$('apply').onclick=calculate;$('private').onchange=calc
 $('threshold').onchange=$('window').onchange=calculate;
 $('lang').onclick=()=>{en=!en;language()};
 $('search').oninput=$('searchMode').onchange=$('filter').onchange=()=>{selected=null;page=0;render()};
-$('next').onclick=()=>{page++;render()};$('prev').onclick=()=>{page--;render()};
+function goToPage(index){
+ if(index<0||index>=total||index===page)return;
+ page=index;render();
+}
+$('firstPage').onclick=()=>goToPage(0);
+$('prev').onclick=()=>goToPage(page-1);
+$('next').onclick=()=>goToPage(page+1);
+$('lastPage').onclick=()=>goToPage(total-1);
 $('json').onclick=()=>{
  if(!data||!allowExport(true))return;
  const a=document.createElement('a');
