@@ -124,6 +124,11 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <p id="guide"></p>
 <div id="toolbar" class="flex"><h2 id="count"></h2>
 <input type="search" id="search" placeholder="IP o equipo" aria-label="Search">
+<select id="searchMode" aria-label="Modo de búsqueda">
+<option value="contains" data-en="Contains">Contiene</option>
+<option value="ip" data-en="Exact IP">IP exacta</option>
+<option value="host" data-en="Exact host">Equipo exacto</option>
+</select>
 <select id="filter" aria-label="Filter"><option value="all" data-en="All sources">Todas</option><option value="alerts" data-en="Alerts only">Solo alertas</option><option value="login" data-en="Login after failures">Acceso tras fallos</option></select>
 <button class="push" id="csv" data-en="Filtered CSV">CSV filtrado</button>
 <button id="json" data-en="Export JSON">Exportar JSON</button>
@@ -406,7 +411,7 @@ $('compare').onclick=compareNow;
 $('alt').oninput=()=>{comparison=null;drawComparison()};
 function reset(){
  selected=null;
- page=0;$('search').value='';$('filter').value='all';
+ page=0;$('search').value='';$('searchMode').value='contains';$('filter').value='all';
 }
 function resetLimits(){
  $('alt').value=24;$('threshold').value=5;$('window').value=300;
@@ -485,7 +490,12 @@ function render(){
   add(add($('cards'),'article',name),'b',n);
  }
  const query=$('search').value.trim().toLowerCase(),mode=$('filter').value;
- const candidates=d.rows.filter(r=>(r.ip+' '+r.host).toLowerCase().includes(query)&&
+ const field=$('searchMode').value;
+ const matchesQuery=r=>!query||(
+  field==='ip'||field==='host' ?
+   r[field].toLowerCase()===query :
+   (r.ip+' '+r.host).toLowerCase().includes(query));
+ const candidates=d.rows.filter(r=>matchesQuery(r)&&
  (mode==='all'||(mode==='alerts'?r.first:r.follow)));
  const top=chartRows(candidates);
  $('insights').hidden=!d.rows.length;
@@ -591,6 +601,7 @@ function language(){
  document.documentElement.lang=en?'en':'es';
  for(const [e,es] of translations)e.textContent=t(es,e.dataset.en);
  $('search').setAttribute('aria-label',t('Buscar','Search'));
+ $('searchMode').setAttribute('aria-label',t('Modo de búsqueda','Search mode'));
  $('filter').setAttribute('aria-label',t('Filtrar','Filter'));
  $('lang').textContent=t('English','Español');$('search').placeholder=t('IP o equipo','IP or host');render();
 }
@@ -634,7 +645,7 @@ $('sample').onclick=()=>{clear();sample=true;raw=example;calculate()};
 $('clear').onclick=clear;$('apply').onclick=calculate;$('private').onchange=calculate;
 $('threshold').onchange=$('window').onchange=calculate;
 $('lang').onclick=()=>{en=!en;language()};
-$('search').oninput=$('filter').onchange=()=>{selected=null;page=0;render()};
+$('search').oninput=$('searchMode').onchange=$('filter').onchange=()=>{selected=null;page=0;render()};
 $('next').onclick=()=>{page++;render()};$('prev').onclick=()=>{page--;render()};
 $('json').onclick=()=>{
  if(!data||!allowExport(true))return;
