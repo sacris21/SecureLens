@@ -667,3 +667,60 @@ test('comparison links only accept presets for the selected sample',()=>{
  for(const query of ['windows&compare=29','ssh&compare=62','windows&compare=0'])
   assert.equal(mockUI('?sample='+query+'&lang=es').get('comparison').children.length,0);
 });
+
+for(const lang of ['es','en'])test('exact search narrows exports and resets on new input '+lang,()=>{
+ const {ui,get}=mockUI('?lang='+lang);
+ get('large').onclick();
+ const search=q=>{get('search').value=q;get('search').oninput()};
+ const mode=m=>{get('searchMode').value=m;get('searchMode').onchange()};
+ const count=()=>vm.runInContext('filtered.length',ui);
+ search('source-1');
+ assert.equal(count(),111);
+ get('next').onclick();
+ mode('ip');
+ assert.equal(count(),1);
+ assert.equal(get('page').textContent,'1 / 1');
+ assert.match(get('scope').textContent,/CSV.*\(1\).*JSON.*\(500\).*PDF.*\(1\)/);
+ assert.doesNotMatch(vm.runInContext('reportCSV(filtered)',ui),/source-10/);
+ search(' SOURCE-1 ');
+ get('lang').onclick();
+ assert.equal(count(),1);
+ mode('host');
+ assert.equal(count(),0);
+ assert.equal(get('csv').disabled,true);
+ search('host-1');
+ assert.equal(count(),25);
+ get('filter').value='login';
+ get('filter').onchange();
+ assert.ok(vm.runInContext("filtered.every(r=>r.follow && r.host==='host-1')",ui));
+ search('');
+ assert.equal(count(),250);
+ get('reset').onclick();
+ assert.equal(get('searchMode').value,'contains');
+ assert.equal(count(),500);
+ mode('ip');
+ get('win').onclick();
+ assert.equal(get('searchMode').value,'contains');
+ assert.equal(get('search').value,'');
+});
+
+test('exact IP and host remain separate for visible identifiers',async()=>{
+ const {ui,get}=mockUI();
+ const rows=['192.0.2.1','192.0.2.10','192.0.2.11'].map((ip,i)=>JSON.stringify({
+  ...JSON.parse(win.split('\n')[0]),Computer:i===2?'192.0.2.1':'lab',IpAddress:ip
+ })).join('\n');
+ await ui.load({size:rows.length,arrayBuffer:async()=>Buffer.from(rows)});
+ get('private').checked=false;
+ get('private').onchange();
+ get('search').value='192.0.2.1';
+ get('search').oninput();
+ for(const [mode,expected] of [['ip','192.0.2.1'],['host','192.0.2.11']]){
+  get('searchMode').value=mode;
+  get('searchMode').onchange();
+  assert.equal(vm.runInContext("filtered.map(r=>r.ip).join(',')",ui),expected);
+ }
+ get('private').checked=true;
+ get('private').onchange();
+ assert.equal(get('search').value,'');
+ assert.equal(get('searchMode').value,'contains');
+});
