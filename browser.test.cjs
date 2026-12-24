@@ -724,3 +724,29 @@ test('exact IP and host remain separate for visible identifiers',async()=>{
  assert.equal(get('search').value,'');
  assert.equal(get('searchMode').value,'contains');
 });
+
+for(const lang of ['es','en'])test('page shortcuts respect filtered results and print range '+lang,()=>{
+ const {get}=mockUI('?lang='+lang);get('large').onclick();
+ const scope=()=>get('scope').textContent;
+ assert.equal(get('firstPage').disabled,true);
+ assert.equal(get('lastPage').disabled,false);
+ get('lastPage').onclick();
+ assert.equal(get('page').textContent,'17 / 17');
+ assert.equal(get('lastPage').disabled,true);
+ assert.equal(get('next').disabled,true);
+ assert.match(scope(),lang==='es'?/Filas 481–500/:/Rows 481–500/);
+ assert.match(get('printScope').textContent,/481–500/);
+ get('filter').value='login';
+ get('filter').onchange();
+ assert.equal(get('page').textContent,'1 / 9');
+ get('lastPage').onclick();
+ assert.match(scope(),/241–250.*CSV.*250.*JSON.*500.*PDF.*10/);
+ get('firstPage').onclick();
+ assert.equal(get('prev').disabled,true);
+ assert.match(scope(),/1–30.*PDF.*30/);
+ get('search').value='missing-source';
+ get('search').oninput();
+ assert.equal(get('paging').hidden,true);
+ assert.doesNotMatch(scope(),/–/);
+ assert.equal(get('page').textContent,'0 / 0');
+});

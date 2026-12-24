@@ -52,6 +52,10 @@ The Windows example uses two failures to demonstrate an alert. Opening or droppi
 **Guía rápida en español** — pulsa *Descargar la aplicación sin conexión* y abre el HTML guardado. Prueba los ejemplos SSH y Windows. Selecciona una barra para revisar ese equipo y esa IP. El CSV incluye todas las filas filtradas, el JSON conserva el análisis completo y el PDF muestra la página actual. Comprueba los accesos con el responsable del sistema antes de interpretar una alerta como una intrusión.
 
 
+**Jump between pages.** Select **Last page** in the large example to see rows 481–500. Print/PDF covers those 20 rows. Filtered CSV still includes all 500 matches. Use **First page** to return without clearing filters.
+
+**Navega por los resultados.** Pulsa **Última página** en el ejemplo grande para ver las filas 481–500. El PDF incluye esas 20 filas y el CSV filtrado conserva las 500 coincidencias. **Primera página** vuelve al inicio sin quitar filtros.
+
 **Find a single address.** In the [large example](https://sacris21.github.io/SecureLens/analyze.html?sample=large&lang=en), search for `source-1`. **Contains** matches 111 rows including `source-10`. Switch to **Exact IP** for one row or try **Exact host** with `host-1` for 25 rows. Matching uses the displayed identifier, ignores case and trims outer search spaces. Check the filtered CSV count before saving. JSON still contains all 500 sources.
 
 **Busca una dirección concreta.** En el [ejemplo grande](https://sacris21.github.io/SecureLens/analyze.html?sample=large&lang=es), busca `source-1`. **Contiene** encuentra 111 filas, incluida `source-10`. Elige **IP exacta** para ver una sola fila o **Equipo exacto** con `host-1` para ver 25. Se compara el identificador mostrado sin distinguir mayúsculas y se ignoran los espacios exteriores de la consulta. Revisa el recuento del CSV filtrado antes de guardarlo. El JSON sigue incluyendo las 500 fuentes.
