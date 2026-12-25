@@ -787,3 +787,30 @@ test('unlinked alerts preserve search, redaction and export scope',()=>{
  get('reset').onclick();
  assert.equal(vm.runInContext('filtered.length',ui),500);
 });
+
+test('leaving the analyzer clears local data before history restoration',async()=>{
+ const {ui,get}=mockUI();
+ await ui.load({size:win.length,arrayBuffer:async()=>Buffer.from(win)});
+ get('private').checked=false;
+ get('private').onchange();
+ get('search').value='sensitive';
+ assert.equal(vm.runInContext('data.redacted',ui),false);
+ ui.window.onpagehide({persisted:true});
+ assert.equal(get('report').hidden,true);
+ assert.equal(get('rows').children.length,0);
+ assert.equal(get('search').value,'');
+ assert.equal(get('private').checked,true);
+ assert.ok(vm.runInContext('raw===null && data===null && !filtered.length && !times.size && !matchesByLine.size && !diagnostics.size',ui));
+});
+test('navigation cancels pending imports but preserves synthetic exercises',async()=>{
+ const {ui,get}=mockUI('?lang=en&sample=ssh&compare=29');
+ ui.window.onpagehide({persisted:true});
+ assert.ok(vm.runInContext('sample && data && comparison',ui));
+ let finish;
+ const pending=ui.load({size:win.length,arrayBuffer:()=>new Promise(resolve=>{finish=resolve})});
+ ui.window.onpagehide({persisted:false});
+ finish(Buffer.from(win));
+ await pending;
+ assert.equal(get('report').hidden,true);
+ assert.ok(vm.runInContext('!reading && raw===null && data===null',ui));
+});
