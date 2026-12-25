@@ -86,10 +86,11 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <div class="flex" id="settings">
 <label><span data-en="Failures">Fallos</span> <input type="number" id="threshold" min="1" max="1000" value="5" required></label>
 <label><span data-en="Seconds">Segundos</span> <input type="number" id="window" min="1" max="86400" value="300" required></label>
-<label><input id="private" type="checkbox" checked> <span data-en="Hide identifiers">Ocultar identificadores</span></label>
+<label><input id="private" autocomplete="off" type="checkbox" checked> <span data-en="Hide identifiers">Ocultar identificadores</span></label>
 <button id="apply" data-en="Recalculate">Recalcular</button>
 </div>
 <details id="help"><summary style="display:flex" data-en="Supported formats and limitations">Formatos admitidos y límites</summary>
+<p data-en="Leaving this page clears the local report on pagehide. Switching tabs keeps it open. Use Clear before sharing your screen.">Al salir de la página se descarta el informe local si el navegador emite pagehide. Cambiar de pestaña lo mantiene abierto. Pulsa Borrar antes de compartir pantalla.</p>
 <p data-en="Opening a file after a sample restores 5 failures in 300 seconds and a 24-second comparison. Settings carry over between local files.">Al abrir un archivo después de un ejemplo se restablecen 5 fallos en 300 segundos y una comparación de 24 segundos. Entre archivos locales se conservan los ajustes.</p>
 <p data-en="One event per line. SSH needs a timestamp with Z or UTC offset. For traditional syslog dates use the desktop app. Windows Security requires JSONL from export-windows.ps1 (4624/4625), not EVTX. Maximum 50,000 lines.">Un evento por línea. SSH necesita una fecha con Z o desfase UTC. Para fechas syslog clásicas usa la aplicación de escritorio. Windows Security requiere el JSONL de export-windows.ps1 (4624/4625), no EVTX. Máximo de 50 000 líneas.</p>
 <p data-en="Groups combine accounts sharing a host and IP. A login after failures can be legitimate. Hidden identifiers are replaced with labels, but times and line numbers remain. JSON includes all sources. Print shows only the current page.">Se agrupan las cuentas que comparten equipo e IP. Un acceso tras varios fallos puede ser legítimo. Al ocultar identificadores se conservan horas y números de línea. El JSON incluye todas las fuentes. La impresión recoge solo la página visible.</p></details>
@@ -123,7 +124,7 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <div id="bars"></div></section>
 <p id="guide"></p>
 <div id="toolbar" class="flex"><h2 id="count"></h2>
-<input type="search" id="search" placeholder="IP o equipo" aria-label="Search">
+<input type="search" id="search" autocomplete="off" placeholder="IP o equipo" aria-label="Search">
 <select id="searchMode" aria-label="Modo de búsqueda">
 <option value="contains" data-en="Contains">Contiene</option>
 <option value="ip" data-en="Exact IP">IP exacta</option>
@@ -671,6 +672,12 @@ $('json').onclick=()=>{
  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
 };
 let closed=[];
+// A history entry can keep the live DOM and pending reads in memory.
+window.onpagehide=()=>{
+ if(sample)return;
+ closed=[];
+ clear();
+};
 window.onbeforeprint=()=>{closed=[...$('rows').querySelectorAll('details:not([open])')];closed.forEach(e=>e.open=true)};
 window.onafterprint=()=>{setPrintMode();closed.forEach(e=>e.open=false);closed=[]};
 $('pdf').onclick=()=>{
