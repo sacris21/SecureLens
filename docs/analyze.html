@@ -129,7 +129,8 @@ details,article{background:white!important;break-inside:avoid}*{color:black!impo
 <option value="ip" data-en="Exact IP">IP exacta</option>
 <option value="host" data-en="Exact host">Equipo exacto</option>
 </select>
-<select id="filter" aria-label="Filter"><option value="all" data-en="All sources">Todas</option><option value="alerts" data-en="Alerts only">Solo alertas</option><option value="login" data-en="Login after failures">Acceso tras fallos</option></select>
+<select id="filter" aria-label="Filter"><option value="all" data-en="All sources">Todas</option><option value="alerts" data-en="Alerts only">Solo alertas</option><option value="login" data-en="Login after failures">Acceso tras fallos</option>
+<option value="unlinked" data-en="Alerts without a matching login">Alertas sin acceso asociado</option></select>
 <button class="push" id="csv" data-en="Filtered CSV">CSV filtrado</button>
 <button id="json" data-en="Export JSON">Exportar JSON</button>
 <button id="pdf" data-en="Print page / PDF">Imprimir página / PDF</button></div>
@@ -495,8 +496,13 @@ function render(){
   field==='ip'||field==='host' ?
    r[field].toLowerCase()===query :
    (r.ip+' '+r.host).toLowerCase().includes(query));
- const candidates=d.rows.filter(r=>matchesQuery(r)&&
- (mode==='all'||(mode==='alerts'?r.first:r.follow)));
+ const candidates=d.rows.filter(r=>{
+  if(!matchesQuery(r))return false;
+  if(mode==='alerts')return !!r.first;
+  if(mode==='login')return !!r.follow;
+  if(mode==='unlinked')return r.first&&!r.follow;
+  return mode==='all';
+ });
  const top=chartRows(candidates);
  $('insights').hidden=!d.rows.length;
  for(const r of top){
@@ -516,7 +522,10 @@ function render(){
  const matches=filtered=selected?[selected]:candidates;
  $('csv').disabled=!matches.length;
  $('count').textContent=matches.length+(matches.length===1?t(' fuente',' source'):t(' fuentes',' sources'));
- $('guide').textContent=matches.some(r=>r.follow)?
+ $('guide').textContent=mode==='unlinked'&&matches.length?
+ t('Ningún acceso registrado para esa IP y equipo tenía suficientes fallos previos en el intervalo. Puede haber accesos fuera del intervalo o líneas omitidas.',
+   'No recorded login for the IP and host had enough preceding failures within the window. Check for logins outside the window and skipped lines.'):
+ matches.some(r=>r.follow)?
  t('Comprueba si el acceso posterior era esperado. Una IP compartida puede agrupar cuentas distintas.','Check whether the later login was expected. A shared IP can group different accounts.'):
  matches.some(r=>r.first)?t('Contrasta los fallos con los horarios previstos y revisa las líneas originales.','Compare failures with expected activity and review the original lines.'):
  matches.length?t('Ningún origen visible supera o alcanza el umbral. Revisa las líneas omitidas.','No visible source meets the threshold. Review skipped lines.'):'';
