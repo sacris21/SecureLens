@@ -750,3 +750,40 @@ for(const lang of ['es','en'])test('page shortcuts respect filtered results and 
  assert.doesNotMatch(scope(),/–/);
  assert.equal(get('page').textContent,'0 / 0');
 });
+
+test('unlinked alerts require an alert and exclude logins at the inclusive boundary',async()=>{
+ const {ui,get}=mockUI();
+ const input=sample.split(/\r?\n/).slice(0,8).join('\n');
+ await ui.load({size:input.length,arrayBuffer:async()=>Buffer.from(input)});
+ const count=()=>vm.runInContext('filtered.length',ui);
+ get('threshold').valueAsNumber=5;
+ for(const [seconds,expected] of [[29,1],[30,0],[23,0]]){
+  get('window').valueAsNumber=seconds;
+  get('window').onchange();
+  get('filter').value='unlinked';
+  get('filter').onchange();
+  assert.equal(count(),expected,String(seconds));
+  assert.equal(get('csv').disabled,!expected);
+  assert.equal(get('bars').children.length,expected);
+ }
+});
+
+test('unlinked alerts preserve search, redaction and export scope',()=>{
+ const {ui,get}=mockUI();
+ get('large').onclick();
+ get('filter').value='unlinked';
+ get('filter').onchange();
+ assert.match(get('scope').textContent,/CSV.*250.*JSON.*500.*PDF.*30/);
+ assert.ok(vm.runInContext('filtered.every(r=>r.first&&!r.follow)',ui));
+ assert.match(get('guide').textContent,/fuera/);
+ get('lang').onclick();
+ assert.match(get('guide').textContent,/outside/);
+ get('searchMode').value='ip';
+ get('search').value='source-3';
+ get('search').oninput();
+ const csv=vm.runInContext('reportCSV(filtered)',ui);
+ assert.match(csv,/"source-3",/);
+ assert.doesNotMatch(csv,/192\.0\.2\.|lab-|source-30/);
+ get('reset').onclick();
+ assert.equal(vm.runInContext('filtered.length',ui),500);
+});
