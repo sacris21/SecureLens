@@ -814,3 +814,37 @@ test('navigation cancels pending imports but preserves synthetic exercises',asyn
  assert.equal(get('report').hidden,true);
  assert.ok(vm.runInContext('!reading && raw===null && data===null',ui));
 });
+
+test('exact IP accepts the mapped Windows address only with visible identifiers',()=>{
+ const {ui,get}=mockUI('?sample=windows&lang=es');
+ const search=(mode,value)=>{
+  get('searchMode').value=mode;
+  get('search').value=value;
+  get('search').oninput();
+  return vm.runInContext('filtered.length',ui);
+ };
+ assert.equal(search('ip','::ffff:192.0.2.40'),0);
+ assert.equal(search('ip','source-1'),1);
+ get('private').checked=false;
+ get('private').onchange();
+ assert.equal(search('ip',' ::FFFF:192.0.2.40 '),1);
+ assert.equal(vm.runInContext('filtered[0].peak',ui),2);
+ assert.equal(search('ip','::ffff:c000:228'),1);
+ assert.equal(search('contains','::ffff:192.0.2.40'),0);
+ assert.equal(search('host','::ffff:192.0.2.40'),0);
+ assert.equal(search('ip','::ffff:192.0.2.'),0);
+ assert.equal(get('csv').disabled,true);
+});
+
+test('exact IP normalizes expanded IPv6 without prefix matches',async()=>{
+ const {ui,get}=mockUI();
+ const bytes=Buffer.from(['2001:db8::1','2001:db8::10'].map(ip=>
+  JSON.stringify({...JSON.parse(win.split('\n')[0]),IpAddress:ip})).join('\n'));
+ await ui.load({size:bytes.length,arrayBuffer:async()=>bytes});
+ get('private').checked=false;
+ get('private').onchange();
+ get('searchMode').value='ip';
+ get('search').value='2001:0DB8:0000:0000:0000:0000:0000:0001';
+ get('search').oninput();
+ assert.equal(vm.runInContext("filtered.map(r=>r.ip).join(',')",ui),'2001:db8::1');
+});
